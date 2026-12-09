@@ -2,8 +2,8 @@
 
 | ID | Milestone | Status |
 |---|---|---|
-| 0 | Cluster baseline and networking | Functionality reported working; evidence pending |
-| 1 | Repository scaffolding and architecture | In progress |
+| 0 | Cluster baseline and networking | Complete |
+| 1 | Repository scaffolding and architecture | Complete |
 | 2 | kubectl fluency and cluster inspection | Planned |
 | 3 | Workloads, Services and rolling updates | Planned |
 | 4 | Persistent storage | Planned |

@@ -115,8 +115,8 @@ The repository structure will evolve as additional components are implemented. E
 
 | Milestone | Description | Status |
 |---|---|---|
-| 0 | Cluster baseline and networking | Operational; evidence pending |
-| 1 | Repository scaffolding and architecture | In progress |
+| 0 | Cluster baseline and networking | Completed |
+| 1 | Repository scaffolding and architecture | Completed |
 | 2 | kubectl fluency and cluster inspection | Planned |
 | 3 | Workloads, Services and rolling updates | Planned |
 | 4 | Persistent storage | Planned |

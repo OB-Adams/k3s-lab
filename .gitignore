@@ -1,0 +1,47 @@
+# Kubernetes authentication
+.kube/
+kubeconfig
+kubeconfig.yaml
+k3s-config
+
+# Private keys and certificates
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Application secrets
+.env
+.env.*
+!.env.example
+secrets/
+secret.yaml
+secrets.yaml
+*-secret.yaml
+*-secrets.yaml
+
+# Ansible credentials
+vault-password.txt
+.vault_pass
+
+# Database files and backups
+backups/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite3
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# macOS
+.DS_Store
+
+# Temporary files
+*.log
+*.swp
+*.tmp
+

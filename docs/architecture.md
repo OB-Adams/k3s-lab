@@ -6,12 +6,35 @@ This project implements a self-managed, four-node Kubernetes lab using k3s. It i
 
 ## Infrastructure Inventory
 
-| Node | Role | Internal IP |
-|---|---|---|
-| k3s-cp | Control plane | 192.168.0.71 |
-| k3s-w1 | Worker | 192.168.0.72 |
-| k3s-w2 | Worker | 192.168.0.73 |
-| k3s-w3 | Worker | 192.168.0.74 |
+| Node | Role | Internal IP | vCPUs | Assigned RAM | PodCIDR |
+|---|---|---|---:|---|---|
+| k3s-cp | Control plane | 192.168.0.71 | 5 | 6 GB | 10.42.0.0/24 |
+| k3s-w1 | Worker | 192.168.0.72 | 5 | 6 GB | 10.42.1.0/24 |
+| k3s-w2 | Worker | 192.168.0.73 | 5 | 6 GB | 10.42.2.0/24 |
+| k3s-w3 | Worker | 192.168.0.74 | 5 | 6 GB | 10.42.3.0/24 |
+
+Each node reports 5721644Ki of memory capacity and allocatable memory (approximately 5.46 GiB). Total reported capacity is 20 vCPUs and 21.83 GiB of memory, including 15 vCPUs and 16.37 GiB on workers.
+
+## Resource Baseline
+
+Measured on 2026-12-12 after the memory upgrade, before application deployment.
+
+| Node | CPU usage | Memory usage | CPU requests | Memory requests |
+|---|---:|---:|---:|---:|
+| k3s-cp | 141m | 1565Mi | 200m | 140Mi |
+| k3s-w1 | 20m | 595Mi | 0 | 0 |
+| k3s-w2 | 31m | 618Mi | 0 | 0 |
+| k3s-w3 | 21m | 619Mi | 0 | 0 |
+
+Total sampled node usage: 213m CPU and 3397Mi memory. Running system pods consumed 24m CPU and 430Mi memory in a separate sample. These are point-in-time observations, not peak usage or scheduling guarantees.
+
+The macOS host has 36 GiB physical memory and reported zero swap usage at the time of inspection. Host pressure should be reassessed as workloads grow.
+
+## Lab Operating Practices
+
+VMs are intentionally powered down between lab sessions. The operator attributes historical container restarts to these shutdowns; journal correlation was not performed. Pod IPs may change after startup. Continuous availability is not an objective of this lab.
+
+See [Cluster Inspection Runbook](runbooks/cluster-inspection.md) for validation procedures.
 
 ## Technology Stack
 
@@ -96,7 +119,9 @@ Namespace isolation, RBAC, NetworkPolicy, TLS and application secret management 
 - SQLite is used instead of a distributed datastore.
 - The default local-path storage provisioner uses node-local storage.
 - Application-level security and observability are not yet implemented.
-- Baseline evidence collection remains outstanding.
+- Cross-node connectivity evidence and post-reboot connectivity validation remain outstanding.
+- Reported allocatable memory equals capacity; no effective memory deduction is reflected.
+- Six of eight running system pods were classified as BestEffort at baseline.
 
 ## References
 

@@ -26,6 +26,9 @@ The project follows an incremental, milestone-driven approach, prioritizing infr
 | CPU architecture | ARM64 |
 | Control plane nodes | 1 |
 | Worker nodes | 3 |
+| CPU capacity | 5 vCPUs per node; 20 total |
+| Assigned VM memory | 6 GB per node |
+| Reported Kubernetes memory | 5.46 GiB per node; 21.83 GiB total |
 | Container runtime | containerd |
 | Datastore | SQLite |
 | CNI | Flannel VXLAN |
@@ -95,6 +98,7 @@ k3s-lab/
 │   ├── milestones.md
 │   ├── troubleshooting.md
 │   └── runbooks/
+│       └── cluster-inspection.md
 ├── manifests/
 │   ├── 00-namespaces/
 │   ├── frontend/
@@ -115,9 +119,9 @@ The repository structure will evolve as additional components are implemented. E
 
 | Milestone | Description | Status |
 |---|---|---|
-| 0 | Cluster baseline and networking | Completed |
+| 0 | Cluster baseline and networking | Operational; evidence pending |
 | 1 | Repository scaffolding and architecture | Completed |
-| 2 | kubectl fluency and cluster inspection | Planned |
+| 2 | kubectl fluency and cluster inspection | Completed |
 | 3 | Workloads, Services and rolling updates | Planned |
 | 4 | Persistent storage | Planned |
 | 5 | ConfigMaps and Secrets | Planned |
@@ -173,15 +177,16 @@ This project is a production-inspired learning environment, not a production dep
 - SQLite does not provide a distributed, highly available datastore.
 - Local-path persistent storage is tied to individual nodes.
 - Application workloads and advanced security controls are still under development.
-- Baseline reboot validation and supporting evidence remain outstanding.
+- Cross-node connectivity screenshot and post-reboot connectivity validation remain outstanding.
 
 ## Documentation
 
 - [Cluster Architecture](docs/architecture.md)
 - [Project Milestones](docs/milestones.md)
 - [Troubleshooting Log](docs/troubleshooting.md)
+- [Cluster Inspection Runbook](docs/runbooks/cluster-inspection.md)
 
-Operational runbooks, validation evidence and recovery procedures will be added as the project progresses.
+The cluster inspection runbook records the initial resource baseline. Further recovery procedures will be added as the project progresses.
 
 ## References
 

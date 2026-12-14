@@ -45,7 +45,6 @@ venv/
 *.swp
 *.tmp
 
-
 # OpenSSL generated state and requests
 *.srl
 *.csr

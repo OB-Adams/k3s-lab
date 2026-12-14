@@ -1,0 +1,17 @@
+[ req ]
+default_bits       = 4096
+distinguished_name = root_dn
+prompt             = no
+x509_extensions    = v3_ca
+default_md         = sha256
+
+[ root_dn ]
+CN = K3s Lab Root CA
+O = K3s Lab
+OU = Certificate Authority
+
+[ v3_ca ]
+subjectKeyIdentifier   = hash
+authorityKeyIdentifier = keyid:always
+basicConstraints       = critical, CA:true
+keyUsage               = critical, keyCertSign, cRLSign

@@ -1,0 +1,25 @@
+
+apiVersion: v1
+kind: Service
+
+metadata:
+  name: nginx-frontend
+  namespace: lab-app
+  labels:
+    app.kubernetes.io/name: nginx
+    app.kubernetes.io/component: frontend
+    app.kubernetes.io/part-of: k3s-lab
+
+spec:
+  type: ClusterIP
+
+  selector:
+    app.kubernetes.io/name: nginx
+    app.kubernetes.io/component: frontend
+
+  ports:
+    - name: http
+      protocol: TCP
+      port: 80
+      targetPort: http
+

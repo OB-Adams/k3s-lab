@@ -94,24 +94,71 @@ Solid worker connections represent control-plane communication. Dotted connectio
 | Pod network | 10.42.0.0/16 |
 | Service network | 10.43.0.0/16 |
 
+## Deployed Application Architecture
+
+The following application infrastructure has been deployed and validated:
+
+- NGINX frontend Deployment in the `lab-app` namespace, configured for five replicas.
+- ClusterIP Service named `nginx-frontend` for internal service discovery.
+- Traefik Ingress routing `nginx.lab.test` to the frontend Service.
+- K3s ServiceLB providing node-level entry points for HTTP and HTTPS.
+- cert-manager issuing application certificates through the private CA hierarchy.
+- Private root and intermediate certificate authorities.
+- TLS termination at Traefik, with HTTP forwarding to the NGINX Service.
+- Diagnostic workloads used to validate service discovery and connectivity.
+
+### Application Traffic Flow
+
+```mermaid
+flowchart LR
+    CLIENT["Client / macOS"]
+    NODE["K3s Node IP:443"]
+    SLB["K3s ServiceLB"]
+    TRAEFIK["Traefik Ingress Controller"]
+    INGRESS["Ingress Rule: nginx.lab.test"]
+    SERVICE["nginx-frontend ClusterIP Service"]
+    PODS["NGINX Frontend Pods (5 replicas)"]
+
+    CLIENT -->|"HTTPS"| NODE
+    NODE --> SLB
+    SLB --> TRAEFIK
+    TRAEFIK --> INGRESS
+    INGRESS --> SERVICE
+    SERVICE --> PODS
+```
+
+TLS terminates at Traefik. The backend connection from Traefik to the frontend Service uses HTTP within the cluster.
+
+See [Private PKI and Trusted HTTPS](security/private-pki.md) for the certificate hierarchy, issuance workflow, trust configuration and validation procedures.
+
 ## Planned Application Architecture
 
-The application environment will consist of:
+The next application components are:
 
-- NGINX frontend workloads.
 - A Python FastAPI backend.
 - A PostgreSQL database with persistent storage.
-- Traefik ingress with TLS termination.
 - Prometheus and Grafana for observability.
-- Temporary diagnostic workloads for network and DNS troubleshooting.
+- Application configuration management using ConfigMaps and Secrets.
+- Additional workload security and access controls.
 
-These application components are planned and have not yet been deployed.
+These components have not yet been deployed.
 
 ## Security
 
-The cluster uses firewalld for host-level traffic filtering. Kubernetes administrator credentials are excluded from version control.
+The cluster uses firewalld for host-level traffic filtering. Kubernetes administrator credentials and CA private keys are excluded from version control.
 
-Namespace isolation, RBAC, NetworkPolicy, TLS and application secret management will be implemented in subsequent milestones.
+The private PKI implementation includes:
+
+- An encrypted root CA private key maintained locally.
+- An intermediate CA used for certificate signing.
+- cert-manager integration through a Kubernetes CA Secret.
+- Automated issuance and renewal of the NGINX frontend certificate.
+- Traefik TLS termination.
+- Installation of the public root CA certificate in the macOS System Keychain.
+
+The intermediate CA private key and application TLS private key are held in Kubernetes Secrets and must be protected through appropriate access controls.
+
+RBAC hardening, NetworkPolicy, broader application secret management and production-grade CA recovery procedures remain outstanding.
 
 ## Known Limitations
 

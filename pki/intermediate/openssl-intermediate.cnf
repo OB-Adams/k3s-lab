@@ -1,0 +1,16 @@
+[ req ]
+default_bits       = 4096
+distinguished_name = intermediate_dn
+prompt             = no
+default_md         = sha256
+
+[ intermediate_dn ]
+CN = K3s Lab Intermediate CA
+O = K3s Lab
+OU = Certificate Authority
+
+[ v3_intermediate_ca ]
+subjectKeyIdentifier   = hash
+authorityKeyIdentifier = keyid:always
+basicConstraints       = critical, CA:true, pathlen:0
+keyUsage               = critical, keyCertSign, cRLSign

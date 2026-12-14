@@ -1,0 +1,35 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: nginx-frontend-tls
+  namespace: lab-app
+  labels:
+    app.kubernetes.io/name: nginx
+    app.kubernetes.io/component: frontend
+    app.kubernetes.io/part-of: k3s-lab
+
+spec:
+  secretName: nginx-frontend-tls
+
+  issuerRef:
+    name: k3s-lab-ca-issuer
+    kind: ClusterIssuer
+    group: cert-manager.io
+
+  commonName: nginx.lab.test
+
+  dnsNames:
+    - nginx.lab.test
+
+  duration: 2160h
+  renewBefore: 360h
+
+  privateKey:
+    algorithm: RSA
+    size: 2048
+    rotationPolicy: Always
+
+  usages:
+    - digital signature
+    - key encipherment
+    - server auth

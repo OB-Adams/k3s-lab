@@ -247,6 +247,10 @@ Implementation screenshots are maintained in the [screenshots directory](screens
 - [Prometheus Documentation](https://prometheus.io/docs/)
 - [Grafana Documentation](https://grafana.com/docs/)
 
+## License
+
+This project is licensed under the [Apache License, Version 2.0](LICENSE). See the `LICENSE` file for the complete terms.
+
 ## Project Status
 
 Actively under development as a practical infrastructure engineering and Kubernetes operations portfolio project.

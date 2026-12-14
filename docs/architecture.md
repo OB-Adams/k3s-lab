@@ -165,7 +165,7 @@ RBAC hardening, NetworkPolicy, broader application secret management and product
 - The cluster has a single control plane and is not highly available.
 - SQLite is used instead of a distributed datastore.
 - The default local-path storage provisioner uses node-local storage.
-- Application-level security and observability are not yet implemented.
+- RBAC hardening, NetworkPolicy, application-level security controls and observability remain outstanding.
 - Cross-node connectivity evidence and post-reboot connectivity validation remain outstanding.
 - Reported allocatable memory equals capacity; no effective memory deduction is reflected.
 - Six of eight running system pods were classified as BestEffort at baseline.

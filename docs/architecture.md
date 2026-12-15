@@ -7,7 +7,7 @@ This project implements a self-managed, four-node Kubernetes lab using k3s. It i
 ## Infrastructure Inventory
 
 | Node | Role | Internal IP | vCPUs | Assigned RAM | PodCIDR |
-|---|---|---|---:|---|---|
+|---|---|---|---:|---:|---|
 | k3s-cp | Control plane | 192.168.0.71 | 5 | 6 GB | 10.42.0.0/24 |
 | k3s-w1 | Worker | 192.168.0.72 | 5 | 6 GB | 10.42.1.0/24 |
 | k3s-w2 | Worker | 192.168.0.73 | 5 | 6 GB | 10.42.2.0/24 |
@@ -50,7 +50,10 @@ See [Cluster Inspection Runbook](runbooks/cluster-inspection.md) for validation 
 | DNS | CoreDNS |
 | Ingress controller | Traefik |
 | LoadBalancer implementation | ServiceLB |
-| Storage provisioner | local-path |
+| Default storage provisioner | local-path |
+| Shared storage | Static NFS PersistentVolume |
+| NFS server | Rocky Linux 10.2 VM |
+| NFS protocol | NFSv4.2 over TCP |
 | Host firewall | firewalld |
 | Administration workstation | macOS |
 
@@ -86,6 +89,87 @@ flowchart TD
 
 Solid worker connections represent control-plane communication. Dotted connections represent the Flannel VXLAN overlay between cluster nodes.
 
+## NFS Storage Architecture
+
+A dedicated Rocky Linux 10.2 virtual machine provides shared NFS storage independently of the Kubernetes cluster.
+
+| Component | Configuration |
+|---|---|
+| Server hostname | rocky-server |
+| Server IP | 192.168.0.60 |
+| Export path | /srv/nfs/k3s-lab |
+| Protocol used by clients | NFSv4.2 over TCP |
+| Export directory owner | nfs-k3s (UID/GID 20000) |
+| Directory permissions | 0770 |
+| Anonymous identity | UID/GID 20000 |
+| Export root handling | root_squash |
+| SELinux | Enforcing |
+| Authorized NFS clients | 192.168.0.71, .72, .73, .74 |
+
+### Kubernetes Storage Resources
+
+| Resource | Configuration |
+|---|---|
+| PersistentVolume | nfs-shared-pv |
+| PersistentVolumeClaim | nfs-shared-pvc |
+| Namespace | lab-storage |
+| Capacity advertised | 5Gi |
+| Access mode | ReadWriteMany |
+| Reclaim policy | Retain |
+| StorageClass | Empty; static provisioning |
+
+### Storage Data Flow
+
+```mermaid
+flowchart TD
+    subgraph NFS["Dedicated NFS server"]
+        SERVER["rocky-server<br/>192.168.0.60"]
+        EXPORT["/srv/nfs/k3s-lab<br/>NFSv4.2 over TCP"]
+        SERVER --> EXPORT
+    end
+
+    subgraph K8S["Four-node k3s cluster"]
+        PV["PersistentVolume<br/>nfs-shared-pv"]
+        PVC["PersistentVolumeClaim<br/>nfs-shared-pvc"]
+        POD2["Workload on k3s-w2"]
+        POD3["Workload on k3s-w3"]
+        PV --> PVC
+        PVC --> POD2
+        PVC --> POD3
+    end
+
+    EXPORT -->|"NFS mount"| PV
+```
+
+The PersistentVolume statically references the NFS export. The PersistentVolumeClaim binds to that volume, allowing workloads on different Kubernetes nodes to access the same filesystem. The `local-path` provisioner remains available for node-local storage and is separate from this NFS implementation.
+
+### NFS Access Controls
+
+- NFS exports are restricted to the four Kubernetes node IP addresses.
+- The server firewall restricts NFS TCP port 2049 to those node addresses.
+- `root_squash` maps client root requests to the configured anonymous UID/GID 20000.
+- The export directory is owned by the dedicated `nfs-k3s` account and group.
+- Directory permissions are restricted to owner and group (`0770`).
+- SELinux remains enforcing.
+- The validated storage workload runs as UID/GID 20000.
+- The workload disables privilege escalation, drops all Linux capabilities, uses RuntimeDefault seccomp, and disables automatic ServiceAccount token mounting.
+
+Root-squashed clients share the configured anonymous identity; this is not per-pod authentication or isolation. Non-root clients retain their numeric identities and are subject to normal server-side filesystem permissions.
+
+### Storage Validation
+
+The implementation was validated through:
+
+- NFSv4.2 mounts from all four Kubernetes nodes.
+- Successful PV/PVC binding.
+- Successful workload read/write operations.
+- Data persistence after pod deletion and recreation.
+- Shared file access from workloads on `k3s-w2` and `k3s-w3`.
+- Root-squash identity mapping and server-side ownership verification.
+- Non-root workload execution and file creation using UID/GID 20000.
+
+The 5Gi PersistentVolume capacity is an advertised Kubernetes value, not an enforced NFS filesystem quota. The NFS server remains a single point of failure. Backup, recovery, replication, and high availability are not currently implemented.
+
 ## Network Addressing
 
 | Network | CIDR |
@@ -101,7 +185,7 @@ The following application infrastructure has been deployed and validated:
 - NGINX frontend Deployment in the `lab-app` namespace, configured for five replicas.
 - ClusterIP Service named `nginx-frontend` for internal service discovery.
 - Traefik Ingress routing `nginx.lab.test` to the frontend Service.
-- K3s ServiceLB providing node-level entry points for HTTP and HTTPS.
+- k3s ServiceLB providing node-level entry points for HTTP and HTTPS.
 - cert-manager issuing application certificates through the private CA hierarchy.
 - Private root and intermediate certificate authorities.
 - TLS termination at Traefik, with HTTP forwarding to the NGINX Service.
@@ -113,7 +197,7 @@ The following application infrastructure has been deployed and validated:
 flowchart LR
     CLIENT["Client / macOS"]
     NODE["K3s Node IP:443"]
-    SLB["K3s ServiceLB"]
+    SLB["k3s ServiceLB"]
     TRAEFIK["Traefik Ingress Controller"]
     INGRESS["Ingress Rule: nginx.lab.test"]
     SERVICE["nginx-frontend ClusterIP Service"]
@@ -158,13 +242,17 @@ The private PKI implementation includes:
 
 The intermediate CA private key and application TLS private key are held in Kubernetes Secrets and must be protected through appropriate access controls.
 
+The NFS storage backend applies separate network and filesystem access controls. Only the four Kubernetes node addresses are authorized by the export and firewall configuration. Client root is restricted through `root_squash`, with anonymous UID/GID 20000. The dedicated export directory uses `0770` permissions, and SELinux remains enforcing. The validated storage test workload runs as a non-root identity with unnecessary privileges and automatic ServiceAccount token mounting disabled.
+
 RBAC hardening, NetworkPolicy, broader application secret management and production-grade CA recovery procedures remain outstanding.
 
 ## Known Limitations
 
 - The cluster has a single control plane and is not highly available.
 - SQLite is used instead of a distributed datastore.
-- The default local-path storage provisioner uses node-local storage.
+- The default local-path provisioner remains node-local. Shared NFS storage depends on the availability of the dedicated NFS server.
+- NFS backup, recovery, and high availability remain unimplemented.
+- The advertised NFS PersistentVolume capacity is not enforced as a filesystem quota.
 - RBAC hardening, NetworkPolicy, application-level security controls and observability remain outstanding.
 - Cross-node connectivity evidence and post-reboot connectivity validation remain outstanding.
 - Reported allocatable memory equals capacity; no effective memory deduction is reflected.
@@ -176,4 +264,3 @@ RBAC hardening, NetworkPolicy, broader application secret management and product
 - https://docs.k3s.io/datastore
 - https://docs.k3s.io/networking
 - https://kubernetes.io/docs/
-

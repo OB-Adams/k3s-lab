@@ -6,7 +6,7 @@
 | 1 | Repository scaffolding and architecture | Complete |
 | 2 | kubectl fluency and cluster inspection | Complete |
 | 3 | Workloads, Services, scaling and rolling updates | Complete |
-| 4 | Persistent storage | Planned |
+| 4 | Persistent storage | Complete |
 | 5 | ConfigMaps and Secrets | Partially implemented; TLS Secrets operational |
 | 6 | Ingress and private TLS | Complete |
 | 7 | Role-Based Access Control | Planned |
@@ -37,6 +37,28 @@ A milestone is complete when its implementation has been validated, the results 
 - Self-healing validated by replacing a deleted frontend pod.
 - Rolling update to NGINX 1.31.11 completed successfully.
 - Deployment rollback to the pinned NGINX stable image completed successfully.
+
+## Milestone 4 Validation
+
+- Dedicated Rocky Linux 10.2 NFS server established at `192.168.0.60`.
+- NFSv4.2 over TCP connectivity and mounts validated from all four Kubernetes nodes.
+- Export restricted to the four Kubernetes node IP addresses.
+- Dedicated `nfs-k3s` identity configured with UID/GID 20000.
+- `root_squash` and anonymous UID/GID mapping validated.
+- Export directory ownership and `0770` permissions verified.
+- SELinux enforcing and firewall restrictions retained.
+- Static PersistentVolume `nfs-shared-pv` created with 5Gi advertised capacity.
+- PersistentVolumeClaim `nfs-shared-pvc` successfully bound in `lab-storage`.
+- ReadWriteMany access validated.
+- Workload write and read operations validated.
+- Data persistence verified after pod deletion and recreation.
+- Shared file access verified from workloads on `k3s-w2` and `k3s-w3`.
+- Non-root workload execution using UID/GID 20000 validated.
+- Privilege escalation disabled, all capabilities dropped, RuntimeDefault seccomp configured, and automatic ServiceAccount token mounting disabled.
+
+The 5Gi PV capacity is an advertised Kubernetes value, not an enforced NFS filesystem quota. The NFS server remains a single point of failure; backup, recovery and high availability are not yet implemented.
+
+Implementation, runtime validation and documentation are complete.
 
 ## Milestone 6 Validation
 
@@ -73,4 +95,7 @@ See [Private PKI and Trusted HTTPS](security/private-pki.md) for detailed implem
 | `screenshots/15-private-tls-certificate-issued.png` | Captured |
 | `screenshots/16-traefik-private-tls-ingress.png` | Captured |
 | `screenshots/17-trusted-https-verification.png` | Captured |
+| `screenshots/18-nfs-pv-pvc-bound.png` | Captured |
+| `screenshots/19-nfs-root-squash-ownership.png` | Captured |
+| `screenshots/20-nfs-persistence-and-cross-node-access.png` | Captured |
 | Cross-node network functionality after worker reboot | Pending validation |

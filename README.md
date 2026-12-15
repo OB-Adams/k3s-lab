@@ -1,6 +1,6 @@
 # k3s-lab
 
-A practical, self-managed Kubernetes infrastructure lab built with k3s on four ARM64 virtual machines. The project demonstrates cluster administration, workload orchestration, service discovery, ingress traffic management, private certificate authority operations, and trusted HTTPS.
+A practical, self-managed Kubernetes infrastructure lab built with k3s on four ARM64 virtual machines. The project demonstrates cluster administration, workload orchestration, service discovery, ingress traffic management, private certificate authority operations, trusted HTTPS, and shared persistent storage.
 
 The repository is maintained as an evidence-based infrastructure engineering portfolio: implementation is performed incrementally, validated against the running cluster, documented, and committed to Git.
 
@@ -12,8 +12,8 @@ The repository is maintained as an evidence-based infrastructure engineering por
 - Validate scaling, self-healing, rolling updates, and rollback.
 - Expose an internal application through Traefik Ingress.
 - Implement private CA-backed TLS with cert-manager.
+- Implement shared persistent storage using NFS-backed PersistentVolumes and PersistentVolumeClaims.
 - Maintain reproducible documentation, operational procedures, and implementation evidence.
-- Extend the environment with persistent storage, workload security, observability, and automation.
 
 ## Infrastructure
 
@@ -36,7 +36,8 @@ The repository is maintained as an evidence-based infrastructure engineering por
 | Cluster DNS | CoreDNS |
 | Ingress controller | Traefik |
 | LoadBalancer implementation | k3s ServiceLB |
-| Storage provisioner | local-path |
+| Default storage provisioner | local-path |
+| Shared persistent storage | Static NFS PersistentVolume (NFSv4.2) |
 | Host firewall | firewalld |
 | Administration workstation | macOS |
 
@@ -105,6 +106,70 @@ flowchart LR
 
 TLS terminates at Traefik. Traefik forwards HTTP traffic to the NGINX Service inside the cluster.
 
+## Persistent Storage
+
+The cluster uses two storage approaches:
+
+- `local-path` remains available for dynamically provisioned node-local storage.
+- A statically provisioned NFS PersistentVolume provides shared storage across Kubernetes nodes.
+
+### NFS storage architecture
+
+A dedicated Rocky Linux 10.2 VM (`rocky-server`, `192.168.0.60`) provides NFSv4.2 storage independently of the Kubernetes nodes.
+
+| Component | Configuration |
+|---|---|
+| NFS server | `192.168.0.60` (`rocky-server`) |
+| Export | `/srv/nfs/k3s-lab` |
+| Protocol used by clients | NFSv4.2 over TCP |
+| PersistentVolume | `nfs-shared-pv` |
+| PersistentVolumeClaim | `nfs-shared-pvc` |
+| Namespace | `lab-storage` |
+| Capacity advertised to Kubernetes | 5Gi |
+| Access mode | ReadWriteMany |
+| Reclaim policy | Retain |
+| Provisioning | Static |
+| StorageClass | Empty; no dynamic provisioner is selected |
+
+The PersistentVolume references the NFS export directly. The PersistentVolumeClaim binds to that volume, and workloads mount the claim through their pod specifications. The empty StorageClass is intentional for this statically provisioned volume.
+
+### Storage validation
+
+The implementation was validated through:
+
+- Successful NFSv4.2 mounts from all four Kubernetes nodes.
+- Successful PersistentVolume and PersistentVolumeClaim binding.
+- Successful workload reads and writes.
+- Data surviving deletion and recreation of a pod.
+- Shared file access from workloads running on `k3s-w2` and `k3s-w3`.
+- Verification of server-side file ownership.
+- Successful non-root workload execution using UID/GID 20000.
+
+### NFS security and least privilege
+
+The NFS export is restricted to the four Kubernetes node IP addresses through NFS export rules. The server firewall allows NFS TCP port 2049 from those node addresses.
+
+Additional controls include:
+
+- `root_squash` prevents client root from retaining root privileges on the NFS server.
+- `anonuid=20000` and `anongid=20000` map root-squashed requests to a dedicated storage identity.
+- The export directory is owned by `nfs-k3s:nfs-k3s` (UID/GID 20000) with permissions `0770`.
+- SELinux remains enforcing.
+- The storage test workload runs as a non-root user with UID/GID 20000.
+- Privilege escalation is disabled and all Linux capabilities are dropped.
+- RuntimeDefault seccomp is enabled.
+- Automatic ServiceAccount token mounting is disabled for the storage test workload.
+
+Root-squashed requests share the configured anonymous identity. This does not provide individual pod authentication or isolation. Non-root clients retain their numeric identities and are subject to normal server-side filesystem permissions.
+
+### Storage limitations
+
+The 5Gi capacity is advertised to Kubernetes; it is not an enforced NFS filesystem quota. Actual capacity and any quota enforcement remain responsibilities of the NFS server and its filesystem configuration.
+
+The NFS server is a separate single-server dependency. Its failure or unavailability affects workloads requiring this storage. The implementation does not currently provide NFS high availability, replication, or automated backup and recovery.
+
+The `Retain` reclaim policy preserves the backing storage when the PersistentVolume is released. It does not replace an independent backup strategy.
+
 ## Private PKI and Trusted HTTPS
 
 The internal application uses a private certificate authority hierarchy:
@@ -151,7 +216,8 @@ k3s-lab/
 │   ├── 00-namespaces/
 │   ├── cert-manager/
 │   ├── frontend/
-│   └── ingress/
+│   ├── ingress/
+│   └── storage/
 ├── pki/
 │   ├── root/
 │   │   ├── certs/
@@ -173,7 +239,7 @@ Private-key directories and generated sensitive files are intentionally omitted 
 | 1 | Repository scaffolding and architecture | Complete |
 | 2 | kubectl fluency and cluster inspection | Complete |
 | 3 | Workloads, Services, scaling, self-healing and rolling updates | Complete |
-| 4 | Persistent storage | Planned |
+| 4 | Persistent storage | Complete |
 | 5 | ConfigMaps and Secrets | Partially implemented; TLS Secrets operational |
 | 6 | Ingress and private TLS | Complete |
 | 7 | Role-Based Access Control | Planned |
@@ -217,7 +283,9 @@ This is a production-inspired learning environment, not a production deployment.
 
 - The single control-plane node is a single point of failure.
 - SQLite does not provide a distributed, highly available datastore.
-- local-path storage is node-local.
+- `local-path` storage is node-local; the NFS backend provides shared storage but depends on a single server.
+- NFS backup, recovery, and high-availability arrangements remain outstanding.
+- The advertised 5Gi NFS PersistentVolume capacity is not an enforced filesystem quota.
 - The FastAPI backend and PostgreSQL database have not yet been deployed.
 - Prometheus, Grafana, and Alertmanager remain planned.
 - RBAC hardening and NetworkPolicy remain outstanding.

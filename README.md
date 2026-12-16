@@ -1,6 +1,6 @@
 # k3s-lab
 
-A practical, self-managed Kubernetes infrastructure lab built with k3s on four ARM64 virtual machines. The project demonstrates cluster administration, workload orchestration, service discovery, ingress traffic management, private certificate authority operations, trusted HTTPS, and shared persistent storage.
+A practical, self-managed Kubernetes infrastructure lab built with k3s on four ARM64 virtual machines. The project demonstrates cluster administration, workload orchestration, service discovery, application configuration management, ingress traffic management, private certificate authority operations, trusted HTTPS, and shared persistent storage.
 
 The repository is maintained as an evidence-based infrastructure engineering portfolio: implementation is performed incrementally, validated against the running cluster, documented, and committed to Git.
 
@@ -10,6 +10,7 @@ The repository is maintained as an evidence-based infrastructure engineering por
 - Understand Kubernetes resources, scheduling, networking, and service discovery.
 - Deploy and operate application workloads using declarative manifests.
 - Validate scaling, self-healing, rolling updates, and rollback.
+- Manage application configuration independently of container images using Kubernetes ConfigMaps.
 - Expose an internal application through Traefik Ingress.
 - Implement private CA-backed TLS with cert-manager.
 - Implement shared persistent storage using NFS-backed PersistentVolumes and PersistentVolumeClaims.
@@ -74,6 +75,7 @@ The current application workload is an NGINX frontend in the `lab-app` namespace
 | Component | Technology / Resource | Purpose | Status |
 |---|---|---|---|
 | Frontend | NGINX Deployment | Web serving | Deployed; five replicas validated |
+| Configuration management | Kubernetes ConfigMap | Externalized NGINX configuration | Validated |
 | Internal access | ClusterIP Service | Stable service address and discovery | Validated |
 | Endpoint tracking | EndpointSlices | Tracks ready frontend endpoints | Validated |
 | Ingress | Traefik | HTTP/HTTPS host-based routing | Validated |
@@ -105,6 +107,38 @@ flowchart LR
 ```
 
 TLS terminates at Traefik. Traefik forwards HTTP traffic to the NGINX Service inside the cluster.
+
+## Application Configuration Management
+
+The NGINX frontend uses a mutable ConfigMap to manage application configuration independently of its digest-pinned container image.
+
+| Component | Configuration |
+|---|---|
+| ConfigMap | `nginx-frontend-config` |
+| Namespace | `lab-app` |
+| Configuration key | `default.conf` |
+| Mount directory | `/etc/nginx/conf.d` |
+| Volume access | Read-only |
+| File permissions | `0444` |
+| Activation | Graceful reload or rolling restart |
+
+### Configuration validation
+
+- NGINX syntax validated using a temporary Pod with the same digest-pinned image.
+- Configuration integrated through a controlled rolling update.
+- Configuration updates propagated to all five replicas across three worker nodes without Pod replacement.
+- A single-replica graceful reload demonstrated the distinction between projected and active configuration without container restart.
+- A Kubernetes rolling restart restored consistent configuration across all five replicas.
+- Trusted HTTPS and the health endpoint remained functional after rollout.
+
+### Security and operational controls
+
+- Read-only configuration volume with explicit key selection.
+- Automatic ServiceAccount token mounting disabled for the frontend.
+- NGINX version disclosure suppressed using `server_tokens off`.
+- Startup and liveness probes use `/healthz`; readiness retains `/`.
+
+Mutable ConfigMap updates do not automatically trigger a Deployment rollout or NGINX reload. Deployment rollback does not restore earlier contents of the same ConfigMap. Versioned immutable ConfigMaps and automated activation remain future enhancements. Application-specific Secrets are pending.
 
 ## Persistent Storage
 
@@ -240,7 +274,7 @@ Private-key directories and generated sensitive files are intentionally omitted 
 | 2 | kubectl fluency and cluster inspection | Complete |
 | 3 | Workloads, Services, scaling, self-healing and rolling updates | Complete |
 | 4 | Persistent storage | Complete |
-| 5 | ConfigMaps and Secrets | Partially implemented; TLS Secrets operational |
+| 5 | ConfigMaps and Secrets | ConfigMaps validated; TLS Secrets operational; application Secrets pending |
 | 6 | Ingress and private TLS | Complete |
 | 7 | Role-Based Access Control | Planned |
 | 8 | NetworkPolicy | Planned |
@@ -286,6 +320,7 @@ This is a production-inspired learning environment, not a production deployment.
 - `local-path` storage is node-local; the NFS backend provides shared storage but depends on a single server.
 - NFS backup, recovery, and high-availability arrangements remain outstanding.
 - The advertised 5Gi NFS PersistentVolume capacity is not an enforced filesystem quota.
+- Mutable ConfigMap changes require explicit application reload or workload replacement; Deployment rollback does not restore previous ConfigMap contents.
 - The FastAPI backend and PostgreSQL database have not yet been deployed.
 - Prometheus, Grafana, and Alertmanager remain planned.
 - RBAC hardening and NetworkPolicy remain outstanding.

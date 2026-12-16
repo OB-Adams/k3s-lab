@@ -7,7 +7,7 @@
 | 2 | kubectl fluency and cluster inspection | Complete |
 | 3 | Workloads, Services, scaling and rolling updates | Complete |
 | 4 | Persistent storage | Complete |
-| 5 | ConfigMaps and Secrets | Partially implemented; TLS Secrets operational |
+| 5 | ConfigMaps and Secrets | ConfigMaps validated; TLS Secrets operational; application Secrets pending |
 | 6 | Ingress and private TLS | Complete |
 | 7 | Role-Based Access Control | Planned |
 | 8 | NetworkPolicy | Planned |
@@ -60,6 +60,31 @@ The 5Gi PV capacity is an advertised Kubernetes value, not an enforced NFS files
 
 Implementation, runtime validation and documentation are complete.
 
+## Milestone 5 Validation
+
+### ConfigMaps
+
+- Namespace-scoped ConfigMap created and validated through the Kubernetes API.
+- NGINX syntax validated using a temporary Pod with the same digest-pinned image.
+- Explicit key selection and read-only configuration mounting with `0444` permissions configured.
+- Automatic ServiceAccount token mounting disabled; NGINX version disclosure suppressed.
+- Startup and liveness probes use `/healthz`; readiness retains `/`.
+- Controlled rolling update completed with five ready replicas.
+- Configuration propagation verified across five replicas on three worker nodes.
+- Mounted and active configuration independently verified.
+- Single-replica graceful reload activated the new configuration without Pod replacement or container restart.
+- Runtime inconsistency demonstrated across healthy replicas.
+- Rolling restart restored consistent configuration across all five replicas.
+- Trusted HTTPS and application health verified after activation.
+
+### Secrets and Outstanding Work
+
+- Intermediate CA Secret operational through cert-manager.
+- NGINX frontend TLS Secret operational through Traefik.
+- Application-specific Secret consumption, access controls and encryption-at-rest verification remain pending.
+
+Versioned immutable ConfigMaps, checksum annotations and Kustomize-based generation were studied conceptually but not implemented. Milestone 5 remains partially complete.
+
 ## Milestone 6 Validation
 
 - Traefik IngressClass and controller validated.
@@ -98,4 +123,8 @@ See [Private PKI and Trusted HTTPS](security/private-pki.md) for detailed implem
 | `screenshots/18-nfs-pv-pvc-bound.png` | Captured |
 | `screenshots/19-nfs-root-squash-ownership.png` | Captured |
 | `screenshots/20-nfs-persistence-and-cross-node-access.png` | Captured |
+| `screenshots/21-nginx-configmap-rollout.png` | Captured (local file to verify) |
+| `screenshots/22-configmap-propagation-and-runtime-state.png` | Captured (local file to verify) |
+| `screenshots/23-nginx-graceful-reload.png` | Captured (local file to verify) |
+| `screenshots/24-configmap-rolling-restart.png` | Captured (local file to verify) |
 | Cross-node network functionality after worker reboot | Pending validation |

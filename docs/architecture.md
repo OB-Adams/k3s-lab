@@ -49,6 +49,7 @@ See [Cluster Inspection Runbook](runbooks/cluster-inspection.md) for validation 
 | Container networking | Flannel VXLAN |
 | DNS | CoreDNS |
 | Ingress controller | Traefik |
+| Application configuration | Kubernetes ConfigMap |
 | LoadBalancer implementation | ServiceLB |
 | Default storage provisioner | local-path |
 | Shared storage | Static NFS PersistentVolume |
@@ -183,6 +184,7 @@ The 5Gi PersistentVolume capacity is an advertised Kubernetes value, not an enfo
 The following application infrastructure has been deployed and validated:
 
 - NGINX frontend Deployment in the `lab-app` namespace, configured for five replicas.
+- Externalized NGINX configuration using a read-only ConfigMap volume with explicit key selection.
 - ClusterIP Service named `nginx-frontend` for internal service discovery.
 - Traefik Ingress routing `nginx.lab.test` to the frontend Service.
 - k3s ServiceLB providing node-level entry points for HTTP and HTTPS.
@@ -215,6 +217,56 @@ TLS terminates at Traefik. The backend connection from Traefik to the frontend S
 
 See [Private PKI and Trusted HTTPS](security/private-pki.md) for the certificate hierarchy, issuance workflow, trust configuration and validation procedures.
 
+## Application Configuration Architecture
+
+The NGINX frontend separates application configuration from its digest-pinned image using a namespace-scoped ConfigMap.
+
+| Component | Configuration |
+|---|---|
+| Namespace | `lab-app` |
+| ConfigMap | `nginx-frontend-config` |
+| Key | `default.conf` |
+| Pod volume | `nginx-config` |
+| Mount path | `/etc/nginx/conf.d` |
+| File permissions | `0444` |
+| Mount access | Read-only |
+| Consumers | Five NGINX replicas |
+
+### Configuration Data Flow
+
+```mermaid
+flowchart TD
+    GIT["Version-controlled ConfigMap manifest"] -->|kubectl apply| API["Kubernetes API Server"]
+    API --> CM["ConfigMap: nginx-frontend-config"]
+    CM --> K1["kubelet: k3s-w1"]
+    CM --> K2["kubelet: k3s-w2"]
+    CM --> K3["kubelet: k3s-w3"]
+    K1 -->|Read-only projection| P1["NGINX Pods"]
+    K2 -->|Read-only projection| P2["NGINX Pods"]
+    K3 -->|Read-only projection| P3["NGINX Pods"]
+```
+
+The kubelet projects the selected key into each Pod's volume. Mounting over `/etc/nginx/conf.d` hides the image-provided directory contents for the lifetime of the mount. Explicit key selection restricts projection to `default.conf`. A directory mount rather than `subPath` permits eventual configuration updates.
+
+### Configuration Lifecycle and Activation
+
+Desired configuration in the Kubernetes API, projected configuration in the container filesystem, and active configuration in NGINX process memory are distinct states. Updating the ConfigMap eventually updates the projected files, but NGINX must reload or restart to activate the changes.
+
+| Mechanism | Behaviour |
+|---|---|
+| Graceful NGINX reload | Activates configuration without Pod replacement or container restart |
+| Kubernetes rolling restart | Changes a Pod template annotation and initiates controlled Pod replacement |
+
+The single-replica reload demonstrated runtime inconsistency despite identical mounted files and healthy Pods. A rolling restart restored consistent behaviour across all five replicas. Post-rollout HTTPS and health checks passed; uninterrupted availability during rollout was not measured.
+
+### Health Checks and Least Privilege
+
+Startup and liveness probes use `/healthz`; readiness uses `/`. Automatic ServiceAccount token mounting is disabled because NGINX does not require API access. Configuration is read-only and NGINX version disclosure is suppressed. These controls do not constitute complete workload hardening.
+
+### Configuration Management Limitations
+
+Deployment revisions reference the same mutable ConfigMap and do not preserve its historical contents. Rolling back a Deployment cannot independently restore an earlier configuration version. Versioned immutable ConfigMaps and Kustomize-generated references were studied conceptually but not implemented.
+
 ## Planned Application Architecture
 
 The next application components are:
@@ -222,7 +274,7 @@ The next application components are:
 - A Python FastAPI backend.
 - A PostgreSQL database with persistent storage.
 - Prometheus and Grafana for observability.
-- Application configuration management using ConfigMaps and Secrets.
+- Application-specific configuration and Secret management for the FastAPI backend and PostgreSQL database.
 - Additional workload security and access controls.
 
 These components have not yet been deployed.
@@ -243,6 +295,8 @@ The private PKI implementation includes:
 The intermediate CA private key and application TLS private key are held in Kubernetes Secrets and must be protected through appropriate access controls.
 
 The NFS storage backend applies separate network and filesystem access controls. Only the four Kubernetes node addresses are authorized by the export and firewall configuration. Client root is restricted through `root_squash`, with anonymous UID/GID 20000. The dedicated export directory uses `0770` permissions, and SELinux remains enforcing. The validated storage test workload runs as a non-root identity with unnecessary privileges and automatic ServiceAccount token mounting disabled.
+
+The NGINX frontend uses a read-only configuration volume with explicit key selection, disables automatic ServiceAccount token mounting and suppresses version disclosure. Secret encryption at rest has not yet been verified.
 
 RBAC hardening, NetworkPolicy, broader application secret management and production-grade CA recovery procedures remain outstanding.
 

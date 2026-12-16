@@ -69,6 +69,20 @@ spec:
               port: http
             periodSeconds: 10
             failureThreshold: 3
+          
+          volumeMounts:
+            - name: nginx-config
+              mountPath: /etc/nginx/conf.d
+              readOnly: true
+
+      volumes:
+        - name: nginx-config
+          configMap:
+            name: nginx-frontend-config
+            defaultMode: 0444
+            items:
+              - key: default.conf
+                path: default.conf
 
       affinity:
         nodeAffinity:

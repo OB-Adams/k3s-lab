@@ -46,6 +46,7 @@ See [Cluster Inspection Runbook](runbooks/cluster-inspection.md) for validation 
 | CPU architecture | ARM64 |
 | Container runtime | containerd |
 | Datastore | SQLite |
+| Secret encryption at rest | AES-CBC |
 | Container networking | Flannel VXLAN |
 | DNS | CoreDNS |
 | Ingress controller | Traefik |
@@ -296,9 +297,42 @@ The intermediate CA private key and application TLS private key are held in Kube
 
 The NFS storage backend applies separate network and filesystem access controls. Only the four Kubernetes node addresses are authorized by the export and firewall configuration. Client root is restricted through `root_squash`, with anonymous UID/GID 20000. The dedicated export directory uses `0770` permissions, and SELinux remains enforcing. The validated storage test workload runs as a non-root identity with unnecessary privileges and automatic ServiceAccount token mounting disabled.
 
-The NGINX frontend uses a read-only configuration volume with explicit key selection, disables automatic ServiceAccount token mounting and suppresses version disclosure. Secret encryption at rest has not yet been verified.
+The NGINX frontend uses a read-only configuration volume with explicit key selection, disables automatic ServiceAccount token mounting and suppresses version disclosure. Secret encryption at rest is enabled using AES-CBC.
 
 RBAC hardening, NetworkPolicy, broader application secret management and production-grade CA recovery procedures remain outstanding.
+
+## Secret Encryption at Rest
+
+On 2026-12-16, the existing single-server k3s cluster was migrated from unencrypted Secret storage to AES-CBC encryption at rest. The Kubernetes API server encrypts Secret payloads before persistence through Kine to SQLite and decrypts them for authorized API requests.
+
+| Component | Configuration |
+|---|---|
+| Encryption provider | AES-CBC |
+| Server configuration | `/etc/rancher/k3s/config.yaml` |
+| Persistent setting | `secrets-encryption: true` |
+| Datastore | SQLite via Kine |
+| Encryption status | Enabled |
+| Rotation stage | `reencrypt_finished` |
+| Server encryption hashes | All hashes match |
+
+The migration was protected by a cold backup and followed by automated key rotation and reencryption. Encryption remained enabled after service restarts. All 15 existing Secrets remained accessible, all four nodes reported Ready, and the NGINX frontend, certificate management, trusted HTTPS and NFS claim remained operational.
+
+Encryption at rest complements access controls; it does not prevent authorized API clients from reading Secrets or protect against compromise of the server and its encryption keys. Backups and encryption key material must remain protected and outside Git.
+
+### Migration and Recovery Points
+
+1. Confirmed that Secret encryption was initially disabled.
+2. Stopped k3s and created a protected cold backup of the server state and configuration; restarted the service and verified archive integrity and SHA-256 checksum.
+3. Ran `k3s secrets-encrypt enable`, configured `secrets-encryption: true` in `/etc/rancher/k3s/config.yaml`, and restarted k3s.
+4. Ran `k3s secrets-encrypt rotate-keys`; the command reported successful key rotation and completed reencryption.
+5. Verified encryption status, matching hashes, existing Secret accessibility and application health.
+6. Created a second cold backup and verified its archive integrity, checksum and inclusion of the SQLite database, server token and encryption configuration. Restarted k3s and confirmed encryption remained enabled and all four nodes were Ready.
+
+The initial status check before the configuration restart reported a missing node annotation. A subsequent legacy `rotate` invocation was rejected at the `start` stage; the automated `rotate-keys` workflow completed successfully.
+
+Recovery archives are stored in root-only directories under `/root/k3s-backups/`, with archive permissions `0600`. The pre-encryption backup may contain plaintext Secret records; the post-encryption backup includes sensitive encryption key material. Neither archive belongs in Git. These server backups do not include the external NFS filesystem. Historical datastore records and backups may retain earlier plaintext data.
+
+See [k3s Secret Encryption](https://docs.k3s.io/cli/secrets-encrypt) and [Backup and Restore](https://docs.k3s.io/datastore/backup-restore).
 
 ## Known Limitations
 

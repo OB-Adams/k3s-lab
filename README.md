@@ -1,6 +1,6 @@
 # k3s-lab
 
-A practical, self-managed Kubernetes infrastructure lab built with k3s on four ARM64 virtual machines. The project demonstrates cluster administration, workload orchestration, service discovery, application configuration management, ingress traffic management, private certificate authority operations, trusted HTTPS, and shared persistent storage.
+A practical, self-managed Kubernetes infrastructure lab built with k3s on four ARM64 virtual machines. The project demonstrates cluster administration, workload orchestration, service discovery, application configuration management, Secret encryption at rest, ingress traffic management, private certificate authority operations, trusted HTTPS, and shared persistent storage.
 
 The repository is maintained as an evidence-based infrastructure engineering portfolio: implementation is performed incrementally, validated against the running cluster, documented, and committed to Git.
 
@@ -11,6 +11,7 @@ The repository is maintained as an evidence-based infrastructure engineering por
 - Deploy and operate application workloads using declarative manifests.
 - Validate scaling, self-healing, rolling updates, and rollback.
 - Manage application configuration independently of container images using Kubernetes ConfigMaps.
+- Protect Kubernetes Secrets at rest using AES-CBC encryption.
 - Expose an internal application through Traefik Ingress.
 - Implement private CA-backed TLS with cert-manager.
 - Implement shared persistent storage using NFS-backed PersistentVolumes and PersistentVolumeClaims.
@@ -33,6 +34,7 @@ The repository is maintained as an evidence-based infrastructure engineering por
 | Architecture | ARM64 |
 | Container runtime | containerd |
 | Datastore | SQLite |
+| Secret encryption at rest | AES-CBC |
 | Pod networking | Flannel VXLAN |
 | Cluster DNS | CoreDNS |
 | Ingress controller | Traefik |
@@ -139,6 +141,24 @@ The NGINX frontend uses a mutable ConfigMap to manage application configuration 
 - Startup and liveness probes use `/healthz`; readiness retains `/`.
 
 Mutable ConfigMap updates do not automatically trigger a Deployment rollout or NGINX reload. Deployment rollback does not restore earlier contents of the same ConfigMap. Versioned immutable ConfigMaps and automated activation remain future enhancements. Application-specific Secrets are pending.
+
+## Secret Encryption at Rest
+
+On 2026-12-16, the existing single-server k3s cluster was migrated from unencrypted Secret storage to AES-CBC encryption at rest. The Kubernetes API server encrypts Secret payloads before persistence through Kine to SQLite and decrypts them for authorized API requests.
+
+| Component | Configuration |
+|---|---|
+| Encryption provider | AES-CBC |
+| Server configuration | `/etc/rancher/k3s/config.yaml` |
+| Persistent setting | `secrets-encryption: true` |
+| Datastore | SQLite via Kine |
+| Encryption status | Enabled |
+| Rotation stage | `reencrypt_finished` |
+| Server encryption hashes | All hashes match |
+
+The migration was protected by a cold backup and followed by automated key rotation and reencryption. Encryption remained enabled after service restarts. All 15 existing Secrets remained accessible, all four nodes reported Ready, and the NGINX frontend, certificate management, trusted HTTPS and NFS claim remained operational.
+
+Encryption at rest complements access controls; it does not prevent authorized API clients from reading Secrets or protect against compromise of the server and its encryption keys. Backups and encryption key material must remain protected and outside Git.
 
 ## Persistent Storage
 
@@ -274,7 +294,7 @@ Private-key directories and generated sensitive files are intentionally omitted 
 | 2 | kubectl fluency and cluster inspection | Complete |
 | 3 | Workloads, Services, scaling, self-healing and rolling updates | Complete |
 | 4 | Persistent storage | Complete |
-| 5 | ConfigMaps and Secrets | ConfigMaps validated; TLS Secrets operational; application Secrets pending |
+| 5 | ConfigMaps and Secrets | ConfigMaps validated; TLS Secrets operational; encryption at rest enabled; application Secrets pending |
 | 6 | Ingress and private TLS | Complete |
 | 7 | Role-Based Access Control | Planned |
 | 8 | NetworkPolicy | Planned |

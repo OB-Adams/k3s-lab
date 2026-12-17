@@ -7,7 +7,7 @@
 | 2 | kubectl fluency and cluster inspection | Complete |
 | 3 | Workloads, Services, scaling and rolling updates | Complete |
 | 4 | Persistent storage | Complete |
-| 5 | ConfigMaps and Secrets | ConfigMaps validated; TLS Secrets operational; application Secrets pending |
+| 5 | ConfigMaps and Secrets | ConfigMaps validated; TLS Secrets operational; encryption at rest enabled; application Secrets pending |
 | 6 | Ingress and private TLS | Complete |
 | 7 | Role-Based Access Control | Planned |
 | 8 | NetworkPolicy | Planned |
@@ -81,9 +81,22 @@ Implementation, runtime validation and documentation are complete.
 
 - Intermediate CA Secret operational through cert-manager.
 - NGINX frontend TLS Secret operational through Traefik.
-- Application-specific Secret consumption, access controls and encryption-at-rest verification remain pending.
+- Application-specific Secret consumption and access controls remain pending.
 
 Versioned immutable ConfigMaps, checksum annotations and Kustomize-based generation were studied conceptually but not implemented. Milestone 5 remains partially complete.
+
+### Secret Encryption at Rest
+
+- Initial encryption status confirmed disabled.
+- Pre-migration cold backup created; archive integrity and SHA-256 checksum verified.
+- Persistent server configuration set to `secrets-encryption: true`.
+- Automated key rotation and reencryption completed using `k3s secrets-encrypt rotate-keys`.
+- AES-CBC encryption reported Enabled, rotation stage `reencrypt_finished`, and all server encryption hashes matched.
+- All 15 existing Secrets remained accessible through the Kubernetes API.
+- NGINX reported five ready replicas; cert-manager and Traefik were running; the TLS certificate remained Ready and the NFS claim Bound.
+- Trusted HTTPS returned HTTP/2 200 with `X-Lab-Application: k3s-lab-v2`; `/healthz` returned `healthy`.
+- Post-migration cold backup created with the datastore, server token and encryption configuration; archive integrity and checksum verified.
+- Following the backup restart, encryption remained enabled and all four nodes reported Ready.
 
 ## Milestone 6 Validation
 
@@ -123,8 +136,12 @@ See [Private PKI and Trusted HTTPS](security/private-pki.md) for detailed implem
 | `screenshots/18-nfs-pv-pvc-bound.png` | Captured |
 | `screenshots/19-nfs-root-squash-ownership.png` | Captured |
 | `screenshots/20-nfs-persistence-and-cross-node-access.png` | Captured |
-| `screenshots/21-nginx-configmap-rollout.png` | Captured (local file to verify) |
-| `screenshots/22-configmap-propagation-and-runtime-state.png` | Captured (local file to verify) |
-| `screenshots/23-nginx-graceful-reload.png` | Captured (local file to verify) |
-| `screenshots/24-configmap-rolling-restart.png` | Captured (local file to verify) |
+| `screenshots/21-nginx-configmap-rollout.png` | Captured |
+| `screenshots/22-configmap-propagation-and-runtime-state.png` | Captured |
+| `screenshots/23-nginx-graceful-reload.png` | Captured |
+| `screenshots/24-configmap-rolling-restart.png` | Captured |
+| `screenshots/25-secrets-encryption-baseline.png` | Captured |
+| `screenshots/26-k3s-pre-encryption-backup.png` | Captured |
+| `screenshots/27-secrets-encryption-initialization.png` | Captured |
+| `screenshots/28-secrets-encryption-enabled.png` | Captured |
 | Cross-node network functionality after worker reboot | Pending validation |

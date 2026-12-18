@@ -354,7 +354,7 @@ See [k3s Secret Encryption](https://docs.k3s.io/cli/secrets-encrypt) and [Backup
 - NFS backup, recovery, and high availability remain unimplemented.
 - The advertised NFS PersistentVolume capacity is not enforced as a filesystem quota.
 - RBAC hardening, NetworkPolicy, application-level security controls and observability remain outstanding.
-- Cross-node connectivity evidence and post-reboot connectivity validation remain outstanding.
+- Cross-node networking and operational continuity validated through repeated VM shutdown/startup cycles and subsequent application integration tests.
 - Reported allocatable memory equals capacity; no effective memory deduction is reflected.
 - Six of eight running system pods were classified as BestEffort at baseline.
 

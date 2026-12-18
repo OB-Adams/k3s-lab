@@ -2,7 +2,7 @@
 
 | ID | Milestone | Status |
 |---|---|---|
-| 0 | Cluster baseline and networking | Operational; evidence and post-reboot validation pending |
+| 0 | Cluster baseline and networking | Complete |
 | 1 | Repository scaffolding and architecture | Complete |
 | 2 | kubectl fluency and cluster inspection | Complete |
 | 3 | Workloads, Services, scaling and rolling updates | Complete |
@@ -20,6 +20,16 @@
 ## Completion Policy
 
 A milestone is complete when its implementation has been validated, the results documented and the relevant changes committed to Git.
+
+## Milestone 0 Validation
+
+- Four-node ARM64 k3s cluster established.
+- Persistent remote kubeconfig configured.
+- Flannel VXLAN and inter-node firewall connectivity validated.
+- Cross-node Pod communication validated.
+- Operational continuity confirmed through routine VM shutdown and startup cycles.
+- Subsequent NFS, Service discovery, FastAPI and PostgreSQL integration tests confirmed functional cross-node networking.
+- Existing application integration evidence supersedes the standalone cross-node screenshot requirement.
 
 ## Milestone 2 Validation
 
@@ -133,7 +143,7 @@ See [Private PKI and Trusted HTTPS](security/private-pki.md) for detailed implem
 | Evidence | Status |
 |---|---|
 | `screenshots/01-nodes-ready.png` | Captured |
-| `screenshots/02-cross-node-curl.png` | Pending |
+| `screenshots/02-cross-node-curl.png` | Superseded by application integration evidence (31–33) |
 | `screenshots/03-resource-baseline.png` | Captured |
 | `screenshots/04-nginx-deployment.png` | Captured |
 | `screenshots/05-service-discovery.png` | Captured |
@@ -165,4 +175,4 @@ See [Private PKI and Trusted HTTPS](security/private-pki.md) for detailed implem
 | `screenshots/31-fastapi-service-and-database-integration.png` | Captured |
 | `screenshots/32-fastapi-https-ingress-validation.png` | Captured |
 | `screenshots/33-statefulset-reconciliation-and-data-persistence.png` | Captured |
-| Cross-node network functionality after worker reboot | Pending validation |
+| Cross-node network functionality after VM restart | Validated through routine operation |

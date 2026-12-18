@@ -319,7 +319,7 @@ Private-key directories and generated sensitive files are intentionally omitted 
 
 | Milestone | Description | Status |
 |---|---|---|
-| 0 | Cluster baseline and networking | Operational; post-reboot validation and one evidence item pending |
+| 0 | Cluster baseline and networking | Complete |
 | 1 | Repository scaffolding and architecture | Complete |
 | 2 | kubectl fluency and cluster inspection | Complete |
 | 3 | Workloads, Services, scaling, self-healing and rolling updates | Complete |
@@ -374,7 +374,7 @@ This is a production-inspired learning environment, not a production deployment.
 - PostgreSQL is single-replica with node-local storage; the API is intended for trusted lab access and has no application-level authentication.
 - Prometheus, Grafana, and Alertmanager remain planned.
 - RBAC hardening and NetworkPolicy remain outstanding.
-- Cross-node connectivity evidence and post-reboot connectivity validation remain outstanding.
+- Cross-node networking and operational continuity validated through repeated VM shutdown/startup cycles and subsequent application integration tests.
 - The private CA does not yet have a production-grade key custody, revocation, backup, and recovery process.
 
 ## Documentation

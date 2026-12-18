@@ -212,6 +212,12 @@ flowchart LR
     TRAEFIK --> INGRESS
     INGRESS --> SERVICE
     SERVICE --> PODS
+    TRAEFIK --> APIROUTE["api.lab.test"]
+    APIROUTE --> APISVC["fastapi Service"]
+    APISVC --> API["FastAPI Pods (2)"]
+    API --> DBSVC["postgresql Service"]
+    DBSVC --> DB["PostgreSQL StatefulSet (1)"]
+    DB --> PVC["RWO PVC"]
 ```
 
 TLS terminates at Traefik. The backend connection from Traefik to the frontend Service uses HTTP within the cluster.
@@ -268,17 +274,23 @@ Startup and liveness probes use `/healthz`; readiness uses `/`. Automatic Servic
 
 Deployment revisions reference the same mutable ConfigMap and do not preserve its historical contents. Rolling back a Deployment cannot independently restore an earlier configuration version. Versioned immutable ConfigMaps and Kustomize-generated references were studied conceptually but not implemented.
 
-## Planned Application Architecture
+## Application Secret Management and Integration
 
-The next application components are:
+The `lab-app` namespace hosts five NGINX replicas, two FastAPI replicas and a single PostgreSQL StatefulSet replica. FastAPI uses a digest-pinned ARM64 image published to GHCR, with source under `apps/fastapi/`.
 
-- A Python FastAPI backend.
-- A PostgreSQL database with persistent storage.
-- Prometheus and Grafana for observability.
-- Application-specific configuration and Secret management for the FastAPI backend and PostgreSQL database.
-- Additional workload security and access controls.
+- ConfigMap `fastapi-config` supplies database host, port and name; the Downward API supplies Pod and node identity.
+- Separate administrator and application Secrets provide database credentials. FastAPI mounts only the application Secret, read-only, with explicit key selection.
+- Secret rotation was validated using temporary workloads: environment variables retained the original credential while the mounted Secret volume eventually received the new value. Updating a Kubernetes Secret does not itself rotate an existing database role password.
+- FastAPI and PostgreSQL run as non-root users with read-only root filesystems, privilege escalation disabled, all capabilities dropped, RuntimeDefault seccomp and automatic ServiceAccount token mounting disabled.
+- FastAPI uses process-level startup/liveness probes and database-aware readiness. Its two replicas were scheduled on different workers.
+- PostgreSQL uses a governing headless Service, a client ClusterIP Service and a 5Gi RWO claim provisioned through `local-path-retain` (WaitForFirstConsumer, Retain). The volume is node-local; advertised capacity is not an enforced quota.
+- Traefik serves `api.lab.test` and `nginx.lab.test` using separate certificates issued by `k3s-lab-ca-issuer`. Both HTTPS routes were verified without bypassing certificate verification.
 
-These components have not yet been deployed.
+### Runtime validation
+
+On 2026-12-17/18, internal Service requests reached both FastAPI replicas (12 and 18 of 30 requests). Database readiness, record creation (HTTP 201) and retrieval succeeded. Deleting `postgresql-0` triggered automatic recreation with the same name, a different UID and IP, and unchanged PVC and PV identities on `k3s-w1`. Record ID 1 survived, application readiness recovered and both FastAPI containers retained zero restarts.
+
+The test demonstrates Pod reconciliation and data persistence, not uninterrupted availability or node-failure recovery. The database is single-replica, its storage is node-bound, and the API has no application-level authentication. RBAC and NetworkPolicy remain subsequent milestones. Credentials and private keys remain outside Git.
 
 ## Security
 
@@ -299,7 +311,7 @@ The NFS storage backend applies separate network and filesystem access controls.
 
 The NGINX frontend uses a read-only configuration volume with explicit key selection, disables automatic ServiceAccount token mounting and suppresses version disclosure. Secret encryption at rest is enabled using AES-CBC.
 
-RBAC hardening, NetworkPolicy, broader application secret management and production-grade CA recovery procedures remain outstanding.
+RBAC hardening, NetworkPolicy and production-grade CA recovery procedures remain outstanding.
 
 ## Secret Encryption at Rest
 

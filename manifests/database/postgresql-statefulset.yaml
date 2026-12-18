@@ -1,0 +1,230 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgresql
+  namespace: lab-app
+  labels:
+    app.kubernetes.io/name: postgresql
+    app.kubernetes.io/component: database
+    app.kubernetes.io/part-of: k3s-lab
+
+spec:
+  serviceName: postgresql-headless
+  replicas: 1
+
+  revisionHistoryLimit: 3
+
+  persistentVolumeClaimRetentionPolicy:
+    whenDeleted: Retain
+    whenScaled: Retain
+
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: postgresql
+      app.kubernetes.io/component: database
+      app.kubernetes.io/part-of: k3s-lab
+
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: postgresql
+        app.kubernetes.io/component: database
+        app.kubernetes.io/part-of: k3s-lab
+
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
+
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: node-role.kubernetes.io/control-plane
+                    operator: DoesNotExist
+
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+
+      containers:
+        - name: postgresql
+
+          image: docker.io/library/postgres:17-bookworm@sha256:d37cf83f425854e3332fe14def56d7f1562ee512fe7b7888b9754e3b62d32a85
+
+          imagePullPolicy: IfNotPresent
+
+          args:
+            - postgres
+            - -c
+            - config_file=/etc/postgresql/postgresql.conf
+
+          ports:
+            - name: postgres
+              containerPort: 5432
+              protocol: TCP
+
+          env:
+            - name: POSTGRES_DB
+              valueFrom:
+                configMapKeyRef:
+                  name: postgresql-config
+                  key: POSTGRES_DB
+
+            - name: PGDATA
+              valueFrom:
+                configMapKeyRef:
+                  name: postgresql-config
+                  key: PGDATA
+
+            - name: POSTGRES_INITDB_ARGS
+              valueFrom:
+                configMapKeyRef:
+                  name: postgresql-config
+                  key: POSTGRES_INITDB_ARGS
+
+            - name: POSTGRES_USER_FILE
+              value: /run/secrets/postgresql-admin/username
+
+            - name: POSTGRES_PASSWORD_FILE
+              value: /run/secrets/postgresql-admin/password
+
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 512Mi
+
+          startupProbe:
+            exec:
+              command:
+                - pg_isready
+                - -h
+                - "127.0.0.1"
+                - -p
+                - "5432"
+                - -U
+                - postgres
+                - -d
+                - labdb
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 60
+
+          readinessProbe:
+            exec:
+              command:
+                - pg_isready
+                - -h
+                - "127.0.0.1"
+                - -p
+                - "5432"
+                - -U
+                - postgres
+                - -d
+                - labdb
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+
+          livenessProbe:
+            exec:
+              command:
+                - pg_isready
+                - -h
+                - "127.0.0.1"
+                - -p
+                - "5432"
+                - -U
+                - postgres
+                - -d
+                - labdb
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 5
+
+          volumeMounts:
+            - name: postgresql-data
+              mountPath: /var/lib/postgresql/data
+
+            - name: postgresql-config
+              mountPath: /etc/postgresql
+              readOnly: true
+
+            - name: postgresql-init
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+
+            - name: postgresql-admin-credentials
+              mountPath: /run/secrets/postgresql-admin
+              readOnly: true
+
+            - name: postgresql-app-credentials
+              mountPath: /run/secrets/postgresql-app
+              readOnly: true
+
+            - name: postgresql-runtime
+              mountPath: /var/run/postgresql
+
+            - name: postgresql-tmp
+              mountPath: /tmp
+
+      volumes:
+        - name: postgresql-config
+          configMap:
+            name: postgresql-config
+            defaultMode: 0444
+            items:
+              - key: postgresql.conf
+                path: postgresql.conf
+
+        - name: postgresql-init
+          configMap:
+            name: postgresql-init
+            defaultMode: 0555
+
+        - name: postgresql-admin-credentials
+          secret:
+            secretName: postgresql-admin-credentials
+            defaultMode: 0440
+
+        - name: postgresql-app-credentials
+          secret:
+            secretName: postgresql-app-credentials
+            defaultMode: 0440
+
+        - name: postgresql-runtime
+          emptyDir:
+            sizeLimit: 16Mi
+
+        - name: postgresql-tmp
+          emptyDir:
+            sizeLimit: 128Mi
+
+  volumeClaimTemplates:
+    - metadata:
+        name: postgresql-data
+        labels:
+          app.kubernetes.io/name: postgresql
+          app.kubernetes.io/component: database
+          app.kubernetes.io/part-of: k3s-lab
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        storageClassName: local-path-retain
+        resources:
+          requests:
+            storage: 5Gi

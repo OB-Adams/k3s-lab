@@ -1,0 +1,91 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgresql-init
+  namespace: lab-app
+  labels:
+    app.kubernetes.io/name: postgresql
+    app.kubernetes.io/component: database
+    app.kubernetes.io/part-of: k3s-lab
+data:
+  01-init-application.sh: |
+    #!/usr/bin/env bash
+
+    set -Eeuo pipefail
+
+    APP_DB_USER="$(cat /run/secrets/postgresql-app/username)"
+    APP_DB_PASSWORD="$(cat /run/secrets/postgresql-app/password)"
+
+    test -n "$APP_DB_USER"
+    test -n "$APP_DB_PASSWORD"
+    test "$APP_DB_USER" != "$POSTGRES_USER"
+
+    export APP_DB_USER APP_DB_PASSWORD
+
+    psql \
+      --username "$POSTGRES_USER" \
+      --dbname "$POSTGRES_DB" \
+      --no-psqlrc \
+      --set ON_ERROR_STOP=1 <<'SQL'
+
+    \getenv app_user APP_DB_USER
+    \getenv app_password APP_DB_PASSWORD
+    \getenv app_database POSTGRES_DB
+
+    BEGIN;
+
+    CREATE ROLE :"app_user"
+      WITH LOGIN
+      PASSWORD :'app_password'
+      NOSUPERUSER
+      NOCREATEDB
+      NOCREATEROLE
+      NOREPLICATION
+      NOBYPASSRLS
+      CONNECTION LIMIT 20;
+
+    REVOKE ALL ON DATABASE :"app_database" FROM PUBLIC;
+
+    GRANT CONNECT ON DATABASE :"app_database"
+      TO :"app_user";
+
+    REVOKE ALL ON SCHEMA public FROM PUBLIC;
+
+    CREATE SCHEMA app AUTHORIZATION postgres;
+
+    GRANT USAGE ON SCHEMA app TO :"app_user";
+
+    GRANT SELECT, INSERT, UPDATE, DELETE
+      ON ALL TABLES IN SCHEMA app
+      TO :"app_user";
+
+    GRANT USAGE, SELECT
+      ON ALL SEQUENCES IN SCHEMA app
+      TO :"app_user";
+
+    ALTER DEFAULT PRIVILEGES FOR ROLE postgres
+      IN SCHEMA app
+      GRANT SELECT, INSERT, UPDATE, DELETE
+      ON TABLES TO :"app_user";
+
+    ALTER DEFAULT PRIVILEGES FOR ROLE postgres
+      IN SCHEMA app
+      GRANT USAGE, SELECT
+      ON SEQUENCES TO :"app_user";
+
+    ALTER ROLE :"app_user"
+      IN DATABASE :"app_database"
+      SET search_path TO app;
+
+    CREATE TABLE IF NOT EXISTS app.records (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    message text NOT NULL
+    );
+
+    COMMIT;
+
+    SQL
+
+    unset APP_DB_USER APP_DB_PASSWORD
+
+    echo "Application database initialization completed."

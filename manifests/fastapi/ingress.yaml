@@ -1,0 +1,26 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: fastapi
+  namespace: lab-app
+  labels:
+    app.kubernetes.io/name: fastapi
+    app.kubernetes.io/component: api
+    app.kubernetes.io/part-of: k3s-lab
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: api.lab.test
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: fastapi
+                port:
+                  number: 80
+  tls:
+    - hosts:
+        - api.lab.test
+      secretName: fastapi-tls

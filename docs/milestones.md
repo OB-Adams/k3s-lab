@@ -7,7 +7,7 @@
 | 2 | kubectl fluency and cluster inspection | Complete |
 | 3 | Workloads, Services, scaling and rolling updates | Complete |
 | 4 | Persistent storage | Complete |
-| 5 | ConfigMaps and Secrets | ConfigMaps validated; TLS Secrets operational; encryption at rest enabled; application Secrets pending |
+| 5 | ConfigMaps and Secrets | Complete |
 | 6 | Ingress and private TLS | Complete |
 | 7 | Role-Based Access Control | Planned |
 | 8 | NetworkPolicy | Planned |
@@ -77,13 +77,14 @@ Implementation, runtime validation and documentation are complete.
 - Rolling restart restored consistent configuration across all five replicas.
 - Trusted HTTPS and application health verified after activation.
 
-### Secrets and Outstanding Work
+### Secrets
 
 - Intermediate CA Secret operational through cert-manager.
 - NGINX frontend TLS Secret operational through Traefik.
-- Application-specific Secret consumption and access controls remain pending.
+- Application and administrator credentials separated; application Secret consumed through explicit key references and read-only volume projection.
+- Secret rotation validated: environment variables retained the old value while the mounted volume received the new value.
 
-Versioned immutable ConfigMaps, checksum annotations and Kustomize-based generation were studied conceptually but not implemented. Milestone 5 remains partially complete.
+Versioned immutable ConfigMaps, checksum annotations and Kustomize-based generation were studied conceptually but not implemented.
 
 ### Secret Encryption at Rest
 
@@ -97,6 +98,21 @@ Versioned immutable ConfigMaps, checksum annotations and Kustomize-based generat
 - Trusted HTTPS returned HTTP/2 200 with `X-Lab-Application: k3s-lab-v2`; `/healthz` returned `healthy`.
 - Post-migration cold backup created with the datastore, server token and encryption configuration; archive integrity and checksum verified.
 - Following the backup restart, encryption remained enabled and all four nodes reported Ready.
+
+### Application Integration
+
+- ARM64 FastAPI image built, published to GHCR and deployed by immutable digest.
+- Two stateless API replicas deployed across separate workers with ConfigMap, Secret and Downward API integration.
+- Non-root security contexts, read-only root filesystems, dropped capabilities, RuntimeDefault seccomp and disabled automatic ServiceAccount token mounting configured for API and database workloads.
+- Startup, readiness and liveness probes configured; database-aware API readiness validated.
+- PostgreSQL StatefulSet and internal Services deployed with a dynamically provisioned 5Gi RWO claim using `local-path-retain`.
+- Internal Service DNS and traffic distribution validated (12 and 18 requests across two replicas).
+- Record creation returned HTTP 201; retrieval succeeded.
+- Trusted HTTPS validated for both `api.lab.test` and `nginx.lab.test`.
+- StatefulSet Pod deletion triggered recreation with a new UID and IP, preserving the name, node placement, PVC and PV identities.
+- Record ID 1 survived Pod replacement; API readiness recovered and both API containers retained zero restarts.
+
+The persistence test validates Pod replacement, not node-failure recovery or uninterrupted availability.
 
 ## Milestone 6 Validation
 
@@ -144,4 +160,9 @@ See [Private PKI and Trusted HTTPS](security/private-pki.md) for detailed implem
 | `screenshots/26-k3s-pre-encryption-backup.png` | Captured |
 | `screenshots/27-secrets-encryption-initialization.png` | Captured |
 | `screenshots/28-secrets-encryption-enabled.png` | Captured |
+| `screenshots/29-application-secret-created.png` | Captured |
+| `screenshots/30-secret-rotation-and-propagation.png` | Captured |
+| `screenshots/31-fastapi-service-and-database-integration.png` | Captured |
+| `screenshots/32-fastapi-https-ingress-validation.png` | Captured |
+| `screenshots/33-statefulset-reconciliation-and-data-persistence.png` | Captured |
 | Cross-node network functionality after worker reboot | Pending validation |

@@ -72,11 +72,13 @@ The node underlay network is `192.168.0.0/24`. The pod network is `10.42.0.0/16`
 
 ## Deployed Application Stack
 
-The current application workload is an NGINX frontend in the `lab-app` namespace.
+The `lab-app` namespace hosts an NGINX frontend, a FastAPI API and a PostgreSQL database.
 
 | Component | Technology / Resource | Purpose | Status |
 |---|---|---|---|
 | Frontend | NGINX Deployment | Web serving | Deployed; five replicas validated |
+| API | FastAPI Deployment | Stateless application workload | Two replicas validated |
+| Database | PostgreSQL StatefulSet | Persistent application data | One replica; reconciliation validated |
 | Configuration management | Kubernetes ConfigMap | Externalized NGINX configuration | Validated |
 | Internal access | ClusterIP Service | Stable service address and discovery | Validated |
 | Endpoint tracking | EndpointSlices | Tracks ready frontend endpoints | Validated |
@@ -86,7 +88,7 @@ The current application workload is an NGINX frontend in the `lab-app` namespace
 | Private PKI | OpenSSL root and intermediate CA | Internal certificate trust hierarchy | Implemented |
 | Diagnostics | BusyBox diagnostic pod | DNS and HTTP connectivity tests | Validated |
 
-The frontend is reachable internally through the Kubernetes Service and externally through the Ingress hostname `nginx.lab.test`.
+The frontend and API are reachable through their ClusterIP Services and trusted HTTPS hostnames `nginx.lab.test` and `api.lab.test`. PostgreSQL is accessed internally through its client Service.
 
 ### Application traffic flow
 
@@ -106,6 +108,12 @@ flowchart LR
     TRAEFIK --> ROUTE
     ROUTE --> SERVICE
     SERVICE --> PODS
+    TRAEFIK --> APIROUTE["api.lab.test"]
+    APIROUTE --> APISVC["fastapi Service"]
+    APISVC --> API["FastAPI Pods (2)"]
+    API --> DBSVC["postgresql Service"]
+    DBSVC --> DB["PostgreSQL StatefulSet (1)"]
+    DB --> PVC["RWO PVC"]
 ```
 
 TLS terminates at Traefik. Traefik forwards HTTP traffic to the NGINX Service inside the cluster.
@@ -140,7 +148,25 @@ The NGINX frontend uses a mutable ConfigMap to manage application configuration 
 - NGINX version disclosure suppressed using `server_tokens off`.
 - Startup and liveness probes use `/healthz`; readiness retains `/`.
 
-Mutable ConfigMap updates do not automatically trigger a Deployment rollout or NGINX reload. Deployment rollback does not restore earlier contents of the same ConfigMap. Versioned immutable ConfigMaps and automated activation remain future enhancements. Application-specific Secrets are pending.
+Mutable ConfigMap updates do not automatically trigger a Deployment rollout or NGINX reload. Deployment rollback does not restore earlier contents of the same ConfigMap. Versioned immutable ConfigMaps and automated activation remain future enhancements. Application-specific Secrets are validated as described below.
+
+## Application Secret Management and Integration
+
+The `lab-app` namespace hosts five NGINX replicas, two FastAPI replicas and a single PostgreSQL StatefulSet replica. FastAPI uses a digest-pinned ARM64 image published to GHCR, with source under `apps/fastapi/`.
+
+- ConfigMap `fastapi-config` supplies database host, port and name; the Downward API supplies Pod and node identity.
+- Separate administrator and application Secrets provide database credentials. FastAPI mounts only the application Secret, read-only, with explicit key selection.
+- Secret rotation was validated using temporary workloads: environment variables retained the original credential while the mounted Secret volume eventually received the new value. Updating a Kubernetes Secret does not itself rotate an existing database role password.
+- FastAPI and PostgreSQL run as non-root users with read-only root filesystems, privilege escalation disabled, all capabilities dropped, RuntimeDefault seccomp and automatic ServiceAccount token mounting disabled.
+- FastAPI uses process-level startup/liveness probes and database-aware readiness. Its two replicas were scheduled on different workers.
+- PostgreSQL uses a governing headless Service, a client ClusterIP Service and a 5Gi RWO claim provisioned through `local-path-retain` (WaitForFirstConsumer, Retain). The volume is node-local; advertised capacity is not an enforced quota.
+- Traefik serves `api.lab.test` and `nginx.lab.test` using separate certificates issued by `k3s-lab-ca-issuer`. Both HTTPS routes were verified without bypassing certificate verification.
+
+### Runtime validation
+
+On 2026-12-17/18, internal Service requests reached both FastAPI replicas (12 and 18 of 30 requests). Database readiness, record creation (HTTP 201) and retrieval succeeded. Deleting `postgresql-0` triggered automatic recreation with the same name, a different UID and IP, and unchanged PVC and PV identities on `k3s-w1`. Record ID 1 survived, application readiness recovered and both FastAPI containers retained zero restarts.
+
+The test demonstrates Pod reconciliation and data persistence, not uninterrupted availability or node-failure recovery. The database is single-replica, its storage is node-bound, and the API has no application-level authentication. RBAC and NetworkPolicy remain subsequent milestones. Credentials and private keys remain outside Git.
 
 ## Secret Encryption at Rest
 
@@ -164,7 +190,7 @@ Encryption at rest complements access controls; it does not prevent authorized A
 
 The cluster uses two storage approaches:
 
-- `local-path` remains available for dynamically provisioned node-local storage.
+- `local-path` remains available for dynamically provisioned node-local storage; `local-path-retain` provisions the PostgreSQL RWO volume with Retain reclaim policy.
 - A statically provisioned NFS PersistentVolume provides shared storage across Kubernetes nodes.
 
 ### NFS storage architecture
@@ -266,9 +292,13 @@ k3s-lab/
 │   │   └── cluster-inspection.md
 │   └── security/
 │       └── private-pki.md
+├── apps/
+│   └── fastapi/
 ├── manifests/
 │   ├── 00-namespaces/
 │   ├── cert-manager/
+│   ├── database/
+│   ├── fastapi/
 │   ├── frontend/
 │   ├── ingress/
 │   └── storage/
@@ -294,7 +324,7 @@ Private-key directories and generated sensitive files are intentionally omitted 
 | 2 | kubectl fluency and cluster inspection | Complete |
 | 3 | Workloads, Services, scaling, self-healing and rolling updates | Complete |
 | 4 | Persistent storage | Complete |
-| 5 | ConfigMaps and Secrets | ConfigMaps validated; TLS Secrets operational; encryption at rest enabled; application Secrets pending |
+| 5 | ConfigMaps and Secrets | Complete |
 | 6 | Ingress and private TLS | Complete |
 | 7 | Role-Based Access Control | Planned |
 | 8 | NetworkPolicy | Planned |
@@ -341,7 +371,7 @@ This is a production-inspired learning environment, not a production deployment.
 - NFS backup, recovery, and high-availability arrangements remain outstanding.
 - The advertised 5Gi NFS PersistentVolume capacity is not an enforced filesystem quota.
 - Mutable ConfigMap changes require explicit application reload or workload replacement; Deployment rollback does not restore previous ConfigMap contents.
-- The FastAPI backend and PostgreSQL database have not yet been deployed.
+- PostgreSQL is single-replica with node-local storage; the API is intended for trusted lab access and has no application-level authentication.
 - Prometheus, Grafana, and Alertmanager remain planned.
 - RBAC hardening and NetworkPolicy remain outstanding.
 - Cross-node connectivity evidence and post-reboot connectivity validation remain outstanding.

@@ -10,7 +10,7 @@
 | 5 | ConfigMaps and Secrets | Complete |
 | 6 | Ingress and private TLS | Complete |
 | 7 | Role-Based Access Control | Complete |
-| 8 | NetworkPolicy | Planned |
+| 8 | NetworkPolicy | Complete |
 | 9 | Observability | Planned |
 | 10 | Backup and restore | Planned |
 | 11 | Failure drills | Planned |
@@ -175,6 +175,47 @@ respective application manifests.
 
 Authorization results are documented directly rather than
 retaining additional repetitive screenshots.
+
+## Milestone 8 Validation
+
+**Status:** Complete
+
+- Audited existing network configuration and policy enforcement.
+- Established unrestricted connectivity baseline.
+- Implemented namespace-wide default-deny ingress and egress.
+- Defined five explicit workload connectivity allowances.
+- Validated same-namespace and cross-namespace isolation.
+- Validated same-node and cross-node egress restrictions.
+- Preserved trusted HTTPS and database connectivity.
+- Implemented reusable connectivity validation functions.
+- Execution-tested the automated enforced-mode validation suite.
+- Confirmed automatic diagnostic resource cleanup.
+
+| Validation category | Passed |
+|---|---:|
+| Positive controls | 2 |
+| Same-namespace connectivity | 3 |
+| Cross-namespace ingress | 3 |
+| Default-deny egress and DNS | 2 |
+| FastAPI selective connectivity | 6 |
+| Application HTTPS | 3 |
+| **Total** | **19** |
+
+**Result:** 19 passed, 0 failed, 0 errors.
+
+NetworkPolicy manifests are maintained under
+`manifests/networkpolicy/`.
+
+Reusable validation tooling:
+
+- `scripts/lib/connectivity.sh`
+- `scripts/validate-networkpolicy.sh`
+
+Evidence:
+
+- `35-networkpolicy-connectivity-baseline.png`
+- `36-networkpolicy-ingress-enforcement.png`
+- `37-networkpolicy-final-validation.png`
 
 ## Evidence Tracker
 

@@ -290,7 +290,7 @@ The `lab-app` namespace hosts five NGINX replicas, two FastAPI replicas and a si
 
 On 2026-12-17/18, internal Service requests reached both FastAPI replicas (12 and 18 of 30 requests). Database readiness, record creation (HTTP 201) and retrieval succeeded. Deleting `postgresql-0` triggered automatic recreation with the same name, a different UID and IP, and unchanged PVC and PV identities on `k3s-w1`. Record ID 1 survived, application readiness recovered and both FastAPI containers retained zero restarts.
 
-The test demonstrates Pod reconciliation and data persistence, not uninterrupted availability or node-failure recovery. The database is single-replica, its storage is node-bound, and the API has no application-level authentication. RBAC is implemented; NetworkPolicy remains a subsequent milestone. Credentials and private keys remain outside Git.
+The test demonstrates Pod reconciliation and data persistence, not uninterrupted availability or node-failure recovery. The database is single-replica, its storage is node-bound, and the API has no application-level authentication. RBAC and NetworkPolicy are implemented. Credentials and private keys remain outside Git.
 
 ## Security
 
@@ -311,7 +311,7 @@ The NFS storage backend applies separate network and filesystem access controls.
 
 The NGINX frontend uses a read-only configuration volume with explicit key selection, disables automatic ServiceAccount token mounting and suppresses version disclosure. Secret encryption at rest is enabled using AES-CBC.
 
-NetworkPolicy and production-grade CA recovery procedures remain outstanding.
+NetworkPolicy is implemented. Production-grade CA recovery procedures remain outstanding.
 
 ## Identity and Access Control Architecture
 
@@ -367,7 +367,87 @@ application information.
 
 RBAC protects Kubernetes API operations; it does not
 enforce application network isolation or application-level
-authentication. NetworkPolicy is addressed separately.
+authentication. NetworkPolicy provides complementary network-level isolation.
+
+## Network Security Architecture
+
+The application namespace is isolated using seven Kubernetes
+NetworkPolicy resources.
+
+Flannel VXLAN provides Pod networking across nodes. The
+embedded K3s network policy controller enforces the
+declared ingress and egress restrictions.
+
+### Traffic flow
+
+```mermaid
+flowchart TD
+    Client[HTTPS Client]
+
+    subgraph System[kube-system]
+        Traefik[Traefik]
+        DNS[CoreDNS]
+    end
+
+    subgraph App[lab-app - Default Deny]
+        NGINX[NGINX - 5 replicas]
+        API[FastAPI - 2 replicas]
+        DB[PostgreSQL - 1 replica]
+    end
+
+    Client -->|HTTPS 443| Traefik
+    Traefik -->|TCP 80| NGINX
+    Traefik -->|TCP 8000| API
+    API -->|TCP 5432| DB
+    API -->|UDP/TCP 53| DNS
+```
+
+### Policy inventory
+
+| Policy | Direction | Purpose |
+|---|---|---|
+| default-deny-ingress | Ingress | Isolate all application Pods |
+| default-deny-egress | Egress | Restrict outgoing connections |
+| allow-traefik-to-nginx | Ingress | Permit frontend traffic |
+| allow-traefik-to-fastapi | Ingress | Permit API traffic |
+| allow-fastapi-to-postgresql | Ingress | Permit database connections |
+| allow-fastapi-egress-to-postgresql | Egress | Permit API database access |
+| allow-fastapi-dns | Egress | Permit API DNS resolution |
+
+### Enforcement model
+
+- Policies are additive.
+- Namespace and Pod selectors in the same peer entry
+  must both match.
+- Both source egress and destination ingress must permit
+  a connection when isolated in those directions.
+- Return traffic for permitted connections is implicitly allowed.
+- Named ingress ports resolve against destination Pod ports.
+- NetworkPolicy complements RBAC rather than replacing it.
+
+### Validation
+
+The unrestricted baseline established connectivity from
+diagnostic Pods in both application and diagnostic namespaces.
+
+After ingress isolation, all six previously reachable
+unauthorized application connections failed while authorized
+HTTPS and database traffic remained functional.
+
+Egress validation demonstrated restrictions across same-node
+and cross-node connections. Both FastAPI replicas retained
+database connectivity while unauthorized connections failed.
+
+The automated enforced-mode validation completed 19 checks
+with zero failures and zero errors, followed by successful
+diagnostic Pod cleanup.
+
+### Security boundaries
+
+NetworkPolicy provides L3/L4 workload isolation, subject
+to Kubernetes networking semantics and node-traffic exceptions.
+It does not provide application authentication, encryption
+or comprehensive protection against compromised nodes.
 
 ## Secret Encryption at Rest
 
@@ -409,7 +489,7 @@ See [k3s Secret Encryption](https://docs.k3s.io/cli/secrets-encrypt) and [Backup
 - The default local-path provisioner remains node-local. Shared NFS storage depends on the availability of the dedicated NFS server.
 - NFS backup, recovery, and high availability remain unimplemented.
 - The advertised NFS PersistentVolume capacity is not enforced as a filesystem quota.
-- NetworkPolicy, application-level security controls and observability remain outstanding.
+- Application-level security controls and observability remain outstanding.
 - Cross-node networking and operational continuity validated through repeated VM shutdown/startup cycles and subsequent application integration tests.
 - Reported allocatable memory equals capacity; no effective memory deduction is reflected.
 - Six of eight running system pods were classified as BestEffort at baseline.

@@ -166,7 +166,7 @@ The `lab-app` namespace hosts five NGINX replicas, two FastAPI replicas and a si
 
 On 2026-12-17/18, internal Service requests reached both FastAPI replicas (12 and 18 of 30 requests). Database readiness, record creation (HTTP 201) and retrieval succeeded. Deleting `postgresql-0` triggered automatic recreation with the same name, a different UID and IP, and unchanged PVC and PV identities on `k3s-w1`. Record ID 1 survived, application readiness recovered and both FastAPI containers retained zero restarts.
 
-The test demonstrates Pod reconciliation and data persistence, not uninterrupted availability or node-failure recovery. The database is single-replica, its storage is node-bound, and the API has no application-level authentication. RBAC is implemented; NetworkPolicy remains a subsequent milestone. Credentials and private keys remain outside Git.
+The test demonstrates Pod reconciliation and data persistence, not uninterrupted availability or node-failure recovery. The database is single-replica, its storage is node-bound, and the API has no application-level authentication. RBAC and NetworkPolicy are implemented. Credentials and private keys remain outside Git.
 
 ## Role-Based Access Control
 
@@ -194,6 +194,60 @@ and successful FastAPI scaling from two to three replicas
 and back to two.
 
 Credentials and private keys remain outside version control.
+
+## NetworkPolicy and Microsegmentation
+
+The application namespace (`lab-app`) uses default-deny ingress
+and egress policies with explicit workload-level allowances.
+
+K3s provides NetworkPolicy enforcement through its embedded
+kube-router network policy controller, while Flannel VXLAN
+provides inter-node Pod networking.
+
+### Permitted application traffic
+
+| Source | Destination | Protocol / Pod port |
+|---|---|---|
+| Traefik | NGINX | TCP 80 |
+| Traefik | FastAPI | TCP 8000 |
+| FastAPI | PostgreSQL | TCP 5432 |
+| FastAPI | CoreDNS | UDP/TCP 53 |
+
+Policies use namespace and Pod label selectors to identify
+permitted peers. Response traffic for allowed connections
+is implicitly permitted.
+
+### Automated connectivity validation
+
+Seven declarative NetworkPolicies are maintained under
+`manifests/networkpolicy/`.
+
+The reusable validation suite discovers resource addresses
+dynamically, creates restricted temporary diagnostic Pods,
+tests expected connectivity and removes its test resources
+on exit.
+
+Run from the repository root using an authorized kubeconfig:
+
+```bash
+./scripts/validate-networkpolicy.sh enforced
+```
+
+The enforced configuration passed all 19 connectivity checks
+with zero failures and zero errors.
+
+Validation covered same-namespace and cross-namespace
+isolation, default-deny egress, selective FastAPI connectivity,
+trusted HTTPS and application endpoint availability.
+
+The script also provides `baseline` and `ingress` modes.
+These modes do not modify existing policies.
+
+### Validation evidence
+
+- [Connectivity baseline](screenshots/35-networkpolicy-connectivity-baseline.png)
+- [Ingress enforcement](screenshots/36-networkpolicy-ingress-enforcement.png)
+- [Automated final validation](screenshots/37-networkpolicy-final-validation.png)
 
 ## Secret Encryption at Rest
 
@@ -328,6 +382,7 @@ k3s-lab/
 │   ├── fastapi/
 │   ├── frontend/
 │   ├── ingress/
+│   ├── networkpolicy/
 │   ├── rbac/
 │   └── storage/
 ├── pki/
@@ -355,7 +410,7 @@ Private-key directories and generated sensitive files are intentionally omitted 
 | 5 | ConfigMaps and Secrets | Complete |
 | 6 | Ingress and private TLS | Complete |
 | 7 | Role-Based Access Control | Complete |
-| 8 | NetworkPolicy | Planned |
+| 8 | NetworkPolicy | Complete |
 | 9 | Observability | Planned |
 | 10 | Backup and restore | Planned |
 | 11 | Failure drills | Planned |
@@ -401,7 +456,7 @@ This is a production-inspired learning environment, not a production deployment.
 - Mutable ConfigMap changes require explicit application reload or workload replacement; Deployment rollback does not restore previous ConfigMap contents.
 - PostgreSQL is single-replica with node-local storage; the API is intended for trusted lab access and has no application-level authentication.
 - Prometheus, Grafana, and Alertmanager remain planned.
-- NetworkPolicy enforcement remains outstanding.
+- NetworkPolicy provides L3/L4 isolation, not application-level authentication.
 - Cross-node networking and operational continuity validated through repeated VM shutdown/startup cycles and subsequent application integration tests.
 - The private CA does not yet have a production-grade key custody, revocation, backup, and recovery process.
 

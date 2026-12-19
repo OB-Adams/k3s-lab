@@ -9,7 +9,7 @@
 | 4 | Persistent storage | Complete |
 | 5 | ConfigMaps and Secrets | Complete |
 | 6 | Ingress and private TLS | Complete |
-| 7 | Role-Based Access Control | Planned |
+| 7 | Role-Based Access Control | Complete |
 | 8 | NetworkPolicy | Planned |
 | 9 | Observability | Planned |
 | 10 | Backup and restore | Planned |
@@ -138,6 +138,44 @@ The persistence test validates Pod replacement, not node-failure recovery or uni
 
 See [Private PKI and Trusted HTTPS](security/private-pki.md) for detailed implementation and validation commands.
 
+## Milestone 7 Validation
+
+- Existing administrator identity, system ServiceAccounts
+  and RBAC bindings audited.
+- Dedicated ServiceAccounts assigned to FastAPI, NGINX
+  and PostgreSQL.
+- Automatic ServiceAccount token mounting disabled across
+  all application workloads.
+- Token absence verified inside all eight application Pods.
+- Namespace-scoped observer Role and RoleBinding implemented.
+- Observer authorization validation: 22 of 22 checks passed.
+- Node monitoring ClusterRole and ClusterRoleBinding implemented.
+- Cluster-scoped authorization validation: 8 of 8 checks passed.
+- Short-lived ServiceAccount token authentication validated
+  using an isolated temporary kubeconfig.
+- Actual API requests confirmed permitted application and
+  Node access and Forbidden responses for Secrets and
+  unrelated namespaces.
+- Human operator authenticated using a 24-hour X.509
+  client certificate issued through the Kubernetes CSR API.
+- Group-based bindings reused existing monitoring permissions.
+- Deployment scaling restricted to FastAPI and NGINX
+  through resourceNames and the deployments/scale subresource.
+- Operator authorization validation: 10 of 10 checks passed.
+- FastAPI successfully scaled from two replicas to three
+  and restored to two using the restricted operator identity.
+- Final application availability: FastAPI 2/2, NGINX 5/5
+  and PostgreSQL 1/1.
+- Trusted HTTPS and FastAPI database readiness remained
+  functional after validation.
+
+RBAC manifests are maintained under manifests/rbac/.
+Workload ServiceAccounts are maintained alongside their
+respective application manifests.
+
+Authorization results are documented directly rather than
+retaining additional repetitive screenshots.
+
 ## Evidence Tracker
 
 | Evidence | Status |
@@ -175,4 +213,5 @@ See [Private PKI and Trusted HTTPS](security/private-pki.md) for detailed implem
 | `screenshots/31-fastapi-service-and-database-integration.png` | Captured |
 | `screenshots/32-fastapi-https-ingress-validation.png` | Captured |
 | `screenshots/33-statefulset-reconciliation-and-data-persistence.png` | Captured |
+| `screenshots/34-dedicated-workload-serviceaccounts.png` | Captured |
 | Cross-node network functionality after VM restart | Validated through routine operation |

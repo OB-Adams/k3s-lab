@@ -31,6 +31,8 @@ spec:
         app.kubernetes.io/part-of: k3s-lab
 
     spec:
+      serviceAccountName: nginx-frontend
+      automountServiceAccountToken: false
       containers:
         - name: nginx
           image: nginx:stable@sha256:088bc2f2861b61e57216d337d36b6efc308f17946fb3fcbe547e0e809e562e03

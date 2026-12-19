@@ -1,0 +1,19 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: operator-scale
+  namespace: lab-app
+  labels:
+    app.kubernetes.io/component: rbac
+    app.kubernetes.io/part-of: k3s-lab
+rules:
+  - apiGroups: ["apps"]
+    resources:
+      - deployments/scale
+    resourceNames:
+      - fastapi
+      - nginx-frontend
+    verbs:
+      - get
+      - patch
+      - update

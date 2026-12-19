@@ -166,7 +166,34 @@ The `lab-app` namespace hosts five NGINX replicas, two FastAPI replicas and a si
 
 On 2026-12-17/18, internal Service requests reached both FastAPI replicas (12 and 18 of 30 requests). Database readiness, record creation (HTTP 201) and retrieval succeeded. Deleting `postgresql-0` triggered automatic recreation with the same name, a different UID and IP, and unchanged PVC and PV identities on `k3s-w1`. Record ID 1 survived, application readiness recovered and both FastAPI containers retained zero restarts.
 
-The test demonstrates Pod reconciliation and data persistence, not uninterrupted availability or node-failure recovery. The database is single-replica, its storage is node-bound, and the API has no application-level authentication. RBAC and NetworkPolicy remain subsequent milestones. Credentials and private keys remain outside Git.
+The test demonstrates Pod reconciliation and data persistence, not uninterrupted availability or node-failure recovery. The database is single-replica, its storage is node-bound, and the API has no application-level authentication. RBAC is implemented; NetworkPolicy remains a subsequent milestone. Credentials and private keys remain outside Git.
+
+## Role-Based Access Control
+
+The cluster implements least-privilege access through dedicated
+workload identities, namespace-scoped permissions and restricted
+human operator access.
+
+- FastAPI, NGINX and PostgreSQL use dedicated ServiceAccounts
+  without custom API permission grants.
+- Automatic token mounting is disabled and token absence was
+  verified inside all eight application Pods.
+- The application observer uses short-lived ServiceAccount
+  tokens for read-only application and Node monitoring.
+- Human operator access uses a separate X.509 client certificate
+  and group-based RBAC.
+- Operators can scale only the FastAPI and NGINX Deployments
+  without permission to modify their Pod templates.
+- Secret access, Pod execution, RBAC modification and access
+  to unrelated namespaces are restricted for observer and
+  operator identities.
+
+Validation included 30 observer authorization checks, 10
+operator authorization checks, authenticated API requests,
+and successful FastAPI scaling from two to three replicas
+and back to two.
+
+Credentials and private keys remain outside version control.
 
 ## Secret Encryption at Rest
 
@@ -301,6 +328,7 @@ k3s-lab/
 │   ├── fastapi/
 │   ├── frontend/
 │   ├── ingress/
+│   ├── rbac/
 │   └── storage/
 ├── pki/
 │   ├── root/
@@ -326,7 +354,7 @@ Private-key directories and generated sensitive files are intentionally omitted 
 | 4 | Persistent storage | Complete |
 | 5 | ConfigMaps and Secrets | Complete |
 | 6 | Ingress and private TLS | Complete |
-| 7 | Role-Based Access Control | Planned |
+| 7 | Role-Based Access Control | Complete |
 | 8 | NetworkPolicy | Planned |
 | 9 | Observability | Planned |
 | 10 | Backup and restore | Planned |
@@ -373,7 +401,7 @@ This is a production-inspired learning environment, not a production deployment.
 - Mutable ConfigMap changes require explicit application reload or workload replacement; Deployment rollback does not restore previous ConfigMap contents.
 - PostgreSQL is single-replica with node-local storage; the API is intended for trusted lab access and has no application-level authentication.
 - Prometheus, Grafana, and Alertmanager remain planned.
-- RBAC hardening and NetworkPolicy remain outstanding.
+- NetworkPolicy enforcement remains outstanding.
 - Cross-node networking and operational continuity validated through repeated VM shutdown/startup cycles and subsequent application integration tests.
 - The private CA does not yet have a production-grade key custody, revocation, backup, and recovery process.
 

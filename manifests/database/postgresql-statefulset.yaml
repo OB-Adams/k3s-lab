@@ -32,6 +32,7 @@ spec:
         app.kubernetes.io/part-of: k3s-lab
 
     spec:
+      serviceAccountName: postgresql
       automountServiceAccountToken: false
       terminationGracePeriodSeconds: 60
 

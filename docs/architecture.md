@@ -290,7 +290,7 @@ The `lab-app` namespace hosts five NGINX replicas, two FastAPI replicas and a si
 
 On 2026-12-17/18, internal Service requests reached both FastAPI replicas (12 and 18 of 30 requests). Database readiness, record creation (HTTP 201) and retrieval succeeded. Deleting `postgresql-0` triggered automatic recreation with the same name, a different UID and IP, and unchanged PVC and PV identities on `k3s-w1`. Record ID 1 survived, application readiness recovered and both FastAPI containers retained zero restarts.
 
-The test demonstrates Pod reconciliation and data persistence, not uninterrupted availability or node-failure recovery. The database is single-replica, its storage is node-bound, and the API has no application-level authentication. RBAC and NetworkPolicy remain subsequent milestones. Credentials and private keys remain outside Git.
+The test demonstrates Pod reconciliation and data persistence, not uninterrupted availability or node-failure recovery. The database is single-replica, its storage is node-bound, and the API has no application-level authentication. RBAC is implemented; NetworkPolicy remains a subsequent milestone. Credentials and private keys remain outside Git.
 
 ## Security
 
@@ -311,7 +311,63 @@ The NFS storage backend applies separate network and filesystem access controls.
 
 The NGINX frontend uses a read-only configuration volume with explicit key selection, disables automatic ServiceAccount token mounting and suppresses version disclosure. Secret encryption at rest is enabled using AES-CBC.
 
-RBAC hardening, NetworkPolicy and production-grade CA recovery procedures remain outstanding.
+NetworkPolicy and production-grade CA recovery procedures remain outstanding.
+
+## Identity and Access Control Architecture
+
+Kubernetes authentication and authorization are separated
+through dedicated ServiceAccounts, short-lived tokens,
+X.509 client certificates and declarative RBAC policies.
+
+| Identity | Authentication | Authorization |
+|---|---|---|
+| system:admin | X.509 client certificate | Cluster administration |
+| app-observer | Short-lived ServiceAccount token | Application and Node monitoring |
+| lab-operator | X.509 client certificate | Monitoring and restricted Deployment scaling |
+| fastapi | No automatically mounted API token | No custom RBAC grants |
+| nginx-frontend | No automatically mounted API token | No custom RBAC grants |
+| postgresql | No automatically mounted API token | No custom RBAC grants |
+
+### Permission Architecture
+
+- The app-observer Role grants read-only access to selected
+  workload resources, logs, Services, EndpointSlices and
+  Events within lab-app.
+- The node-observer ClusterRole grants get, list and watch
+  permissions on Nodes.
+- Separate RoleBindings and ClusterRoleBindings reuse these
+  permissions for the lab-operators group.
+- The operator-scale Role restricts scaling permissions
+  to the deployments/scale subresource of FastAPI and NGINX.
+- Application workloads do not require direct Kubernetes API
+  access. Referenced Secrets and ConfigMaps are supplied by
+  Kubernetes through the kubelet.
+
+### Credential Management
+
+ServiceAccount authentication was validated using the
+TokenRequest API and a temporary isolated kubeconfig.
+No permanent ServiceAccount token Secrets were introduced.
+
+Human authentication was validated using a Kubernetes
+CertificateSigningRequest with the kube-apiserver-client
+signer. The issued certificate had a 24-hour lifetime.
+
+Administrator and operator credentials are maintained
+separately outside the repository.
+
+### Security Boundaries
+
+RBAC permissions are additive. Namespace-scoped bindings
+do not grant unrestricted cluster-wide access.
+
+Scaling permissions can affect application availability
+and resource consumption. Log access can expose sensitive
+application information.
+
+RBAC protects Kubernetes API operations; it does not
+enforce application network isolation or application-level
+authentication. NetworkPolicy is addressed separately.
 
 ## Secret Encryption at Rest
 
@@ -353,7 +409,7 @@ See [k3s Secret Encryption](https://docs.k3s.io/cli/secrets-encrypt) and [Backup
 - The default local-path provisioner remains node-local. Shared NFS storage depends on the availability of the dedicated NFS server.
 - NFS backup, recovery, and high availability remain unimplemented.
 - The advertised NFS PersistentVolume capacity is not enforced as a filesystem quota.
-- RBAC hardening, NetworkPolicy, application-level security controls and observability remain outstanding.
+- NetworkPolicy, application-level security controls and observability remain outstanding.
 - Cross-node networking and operational continuity validated through repeated VM shutdown/startup cycles and subsequent application integration tests.
 - Reported allocatable memory equals capacity; no effective memory deduction is reflected.
 - Six of eight running system pods were classified as BestEffort at baseline.

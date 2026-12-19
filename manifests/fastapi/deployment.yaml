@@ -27,6 +27,7 @@ spec:
         app.kubernetes.io/component: api
         app.kubernetes.io/part-of: k3s-lab
     spec:
+      serviceAccountName: fastapi
       automountServiceAccountToken: false
       terminationGracePeriodSeconds: 30
 

@@ -482,6 +482,131 @@ Recovery archives are stored in root-only directories under `/root/k3s-backups/`
 
 See [k3s Secret Encryption](https://docs.k3s.io/cli/secrets-encrypt) and [Backup and Restore](https://docs.k3s.io/datastore/backup-restore).
 
+## Observability Architecture
+
+The monitoring stack is deployed using kube-prometheus-stack chart
+96.9.1 in the `monitoring` namespace. Prometheus Operator manages
+Prometheus, Alertmanager and monitoring custom resources.
+
+### Metrics collection and alerting
+
+```text
+Kubernetes API -----> kube-state-metrics ----+
+Kubelet / cAdvisor -------------------------+
+Node Exporter ------------------------------+--> Prometheus
+CoreDNS / API server -----------------------+        |
+Monitoring component metrics ---------------+        |
+                                                     +--> Grafana
+                                                     |
+                                                     +--> Alertmanager
+```
+
+Prometheus discovers scrape targets through Kubernetes resources
+and Operator-managed configuration. Node Exporter runs as a
+DaemonSet across all four nodes using host networking.
+
+Metrics Server remains installed for Kubernetes resource metrics
+and `kubectl top`.
+
+Monitoring is adapted to the single-server k3s SQLite architecture.
+Scraping of etcd, kube-proxy, kube-scheduler and
+kube-controller-manager is disabled, together with their
+corresponding component-specific rules.
+
+### Monitoring storage
+
+| Component | PVC capacity | Access mode | StorageClass |
+|---|---:|---|---|
+| Prometheus | 10Gi | RWO | local-path-retain |
+| Grafana | 2Gi | RWO | local-path-retain |
+| Alertmanager | 1Gi | RWO | local-path-retain |
+
+Prometheus uses seven-day time retention and an 8GiB size
+retention threshold. The threshold is not a filesystem quota.
+
+Prometheus is scheduled on worker nodes. Its StatefulSet was
+validated through Pod replacement, preservation of PVC and PV
+identity, and retrieval of historical metrics collected before
+replacement.
+
+Grafana uses a Recreate deployment strategy with persistent
+node-local storage.
+
+### Grafana access
+
+```text
+Administrator
+    |
+    | Trusted HTTPS
+    v
+Traefik Ingress
+    |
+    | Internal HTTP
+    v
+Grafana ClusterIP Service / Pod
+    |
+    v
+Prometheus
+```
+
+Grafana is available at `https://grafana.lab.test` using a
+cert-manager Certificate issued by the existing private CA.
+
+Prometheus and Alertmanager remain accessible through internal
+Services and administrative port-forwarding.
+
+### Declarative alerting
+
+The custom PrometheusRule `k3s-lab-workload-alerts` monitors
+unavailable Deployment replicas in `lab-app` and `lab-diagnostics`.
+
+The rule evaluates every 15 seconds and fires after the condition
+persists for one minute.
+
+An isolated Deployment was subjected to an impossible node
+selector, producing a sustained difference between desired and
+available replicas. Prometheus detected the failure and
+Alertmanager received the warning alert.
+
+Removing the scheduling constraint allowed Kubernetes to restore
+the workload and the alert to resolve.
+
+The temporary test Deployment was removed after validation.
+
+### Monitoring security
+
+- Dedicated component ServiceAccounts and chart-managed RBAC.
+- Projected, rotating ServiceAccount credentials for Prometheus.
+- No legacy ServiceAccount token Secrets in the monitoring namespace.
+- Grafana administrator credentials supplied through an existing Secret.
+- No monitoring NodePort or LoadBalancer Services.
+- Grafana exposed through the existing trusted HTTPS ingress.
+- Node Exporter TCP 9100 permitted from the trusted lab LAN
+  (`192.168.0.0/24`) through persistent firewalld rich rules.
+
+The monitoring namespace does not currently implement dedicated
+NetworkPolicies. ClusterIP exposure is not equivalent to network
+isolation, and the Node Exporter firewall allowance includes the
+entire lab LAN.
+
+### Final operational validation
+
+| Validation | Result |
+|---|---:|
+| Ready nodes | 4/4 |
+| Healthy monitoring Pods | 9/9 |
+| Bound monitoring PVCs | 3/3 |
+| Healthy scrape targets | 25/25 |
+| Rule groups | 31 |
+| Alerting rules | 139 |
+| Recording rules | 86 |
+| Unhealthy rules | 0 |
+| Ready application replicas | 8/8 |
+
+At final validation, monitoring Pods consumed approximately
+1170Mi of memory and 96m of CPU. These measurements represent
+an observed workload snapshot rather than a capacity benchmark.
+
 ## Known Limitations
 
 - The cluster has a single control plane and is not highly available.
@@ -489,7 +614,9 @@ See [k3s Secret Encryption](https://docs.k3s.io/cli/secrets-encrypt) and [Backup
 - The default local-path provisioner remains node-local. Shared NFS storage depends on the availability of the dedicated NFS server.
 - NFS backup, recovery, and high availability remain unimplemented.
 - The advertised NFS PersistentVolume capacity is not enforced as a filesystem quota.
-- Application-level security controls and observability remain outstanding.
+- Application-level security controls remain outstanding.
+- Monitoring uses single replicas and node-local persistent storage without high availability.
+- Monitoring network isolation and external alert receivers remain outside the current implementation scope.
 - Cross-node networking and operational continuity validated through repeated VM shutdown/startup cycles and subsequent application integration tests.
 - Reported allocatable memory equals capacity; no effective memory deduction is reflected.
 - Six of eight running system pods were classified as BestEffort at baseline.

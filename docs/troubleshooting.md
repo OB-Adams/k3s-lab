@@ -41,3 +41,85 @@ Remote cluster access was reported successful after correcting the kubeconfig pa
 - Exclude authentication credentials from version control.
 - Never include private authentication keys in troubleshooting output.
 
+## Incident 002: Node Exporter Scrape Connectivity
+
+### Symptom
+
+Prometheus could not successfully scrape Node Exporter metrics
+on TCP port 9100.
+
+### Root Cause
+
+Node Exporter uses host networking. Access to its metrics
+endpoint was restricted by the node firewall configuration.
+
+### Resolution
+
+A source-restricted firewalld rich rule was configured on
+all four cluster nodes:
+
+```text
+rule family="ipv4" source address="192.168.0.0/24" port port="9100" protocol="tcp" accept
+```
+
+### Validation
+
+- All 25 Prometheus scrape targets reported healthy.
+- The rich rule was verified in runtime and permanent
+  firewall configuration on all four nodes.
+
+### Prevention
+
+Review host-network monitoring endpoints and firewall
+requirements before deployment. Restrict metrics access
+to the necessary trusted network.
+
+## Incident 003: VM Clock Drift and Prometheus Historical Queries
+
+### Symptom
+
+Historical Prometheus queries returned unexpected empty
+results during persistent storage validation.
+
+### Root Cause
+
+The cluster system clocks were approximately 17 minutes
+behind the administration workstation. Chrony sources
+were not providing effective synchronization at the
+time of investigation.
+
+VM suspension and resumption was considered a possible
+contributing factor.
+
+### Resolution
+
+Ansible was used to coordinate clock synchronization
+across all four cluster nodes:
+
+1. Restarted chronyd and brought time sources online.
+2. Requested burst measurements.
+3. Applied `chronyc makestep` and waited for synchronization.
+4. Configured `makestep 1.0 -1` in `/etc/chrony.conf`.
+5. Confirmed the existing `rtcsync` configuration.
+6. Restarted and enabled chronyd.
+
+The makestep configuration permits subsequent clock
+corrections in this VM-based lab.
+
+### Validation
+
+- Workstation and Prometheus timestamps aligned.
+- All four cluster nodes remained Ready.
+- All 25 scrape targets remained healthy.
+- Historical metrics collected before Prometheus Pod
+  replacement were successfully retrieved.
+
+### Prevention
+
+Check time synchronization following VM suspension or
+resumption. Use consistent timestamps when validating
+historical metrics and distinguish clock discrepancies
+from actual storage or data-loss incidents.
+
+Clock stepping is a deliberate lab configuration choice
+and should be evaluated carefully for production workloads.

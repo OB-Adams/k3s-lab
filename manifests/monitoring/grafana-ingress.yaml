@@ -1,0 +1,25 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: grafana
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/part-of: k3s-lab
+    app.kubernetes.io/component: observability
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - grafana.lab.test
+      secretName: grafana-tls
+  rules:
+    - host: grafana.lab.test
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: k3s-monitoring-grafana
+                port:
+                  number: 80

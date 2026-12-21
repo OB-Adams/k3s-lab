@@ -1,0 +1,20 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: grafana-tls
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/part-of: k3s-lab
+    app.kubernetes.io/component: observability
+spec:
+  secretName: grafana-tls
+  dnsNames:
+    - grafana.lab.test
+  issuerRef:
+    name: k3s-lab-ca-issuer
+    kind: ClusterIssuer
+    group: cert-manager.io
+  privateKey:
+    algorithm: RSA
+    size: 2048
+    rotationPolicy: Always

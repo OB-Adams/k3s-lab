@@ -359,6 +359,42 @@ Detailed setup, certificate handling, validation commands, and limitations are d
 
 **Security boundary:** private CA keys, Kubernetes credentials, and TLS private keys must not be committed. The public CA certificates and OpenSSL configuration files are suitable for repository documentation and reproducibility. The private CA is for this internal lab and is not a substitute for a production PKI design, protected key custody, backup, revocation, and recovery procedures.
 
+## Observability and Monitoring
+
+The cluster runs a Helm-managed kube-prometheus-stack deployment
+(chart 96.9.1) in the dedicated `monitoring` namespace.
+
+| Component | Responsibility |
+|---|---|
+| Prometheus Operator | Declarative monitoring configuration and reconciliation |
+| Prometheus | Metrics collection, storage and rule evaluation |
+| Grafana | Kubernetes and infrastructure dashboards |
+| Alertmanager | Alert receipt, grouping and routing |
+| kube-state-metrics | Kubernetes resource-state metrics |
+| Node Exporter | Host-level CPU, memory, filesystem and network metrics |
+
+### Implementation and validation
+
+- Version-pinned Helm deployment with declarative values.
+- Kubernetes API discovery and 25 healthy scrape targets.
+- Persistent storage for Prometheus, Grafana and Alertmanager.
+- Historical metrics retained after Prometheus Pod replacement.
+- Trusted Grafana HTTPS at `https://grafana.lab.test`.
+- PromQL exercises covering infrastructure and workload metrics.
+- Custom PrometheusRule discovery and automatic reconciliation.
+- Controlled scheduling failure, alert delivery and workload recovery.
+- Dedicated ServiceAccounts and projected Prometheus credentials.
+- Source-restricted, persistent Node Exporter firewall rules.
+
+Final validation confirmed four Ready nodes, nine healthy monitoring
+Pods, three Bound PVCs and 225 healthy Prometheus rules.
+
+Monitoring manifests and Helm values are maintained under
+[`manifests/monitoring/`](manifests/monitoring/).
+
+See [Cluster Architecture](docs/architecture.md) for implementation
+details and [Project Milestones](docs/milestones.md) for validation evidence.
+
 ## Repository Structure
 
 ```text
@@ -382,6 +418,7 @@ k3s-lab/
 │   ├── fastapi/
 │   ├── frontend/
 │   ├── ingress/
+│   ├── monitoring/
 │   ├── networkpolicy/
 │   ├── rbac/
 │   └── storage/
@@ -393,6 +430,9 @@ k3s-lab/
 │       ├── certs/
 │       ├── csr/
 │       └── openssl-intermediate.cnf
+├── scripts/
+│   ├── lib/
+│   └── validate-networkpolicy.sh
 └── screenshots/
 ```
 
@@ -411,7 +451,7 @@ Private-key directories and generated sensitive files are intentionally omitted 
 | 6 | Ingress and private TLS | Complete |
 | 7 | Role-Based Access Control | Complete |
 | 8 | NetworkPolicy | Complete |
-| 9 | Observability | Planned |
+| 9 | Observability | Complete |
 | 10 | Backup and restore | Planned |
 | 11 | Failure drills | Planned |
 | 12 | k3s upgrades and Ansible automation | Planned |
@@ -455,7 +495,8 @@ This is a production-inspired learning environment, not a production deployment.
 - The advertised 5Gi NFS PersistentVolume capacity is not an enforced filesystem quota.
 - Mutable ConfigMap changes require explicit application reload or workload replacement; Deployment rollback does not restore previous ConfigMap contents.
 - PostgreSQL is single-replica with node-local storage; the API is intended for trusted lab access and has no application-level authentication.
-- Prometheus, Grafana, and Alertmanager remain planned.
+- Monitoring components use single replicas and node-local persistent storage; monitoring is not highly available.
+- Alert delivery is validated through Alertmanager; external notification receivers are outside the current lab scope.
 - NetworkPolicy provides L3/L4 isolation, not application-level authentication.
 - Cross-node networking and operational continuity validated through repeated VM shutdown/startup cycles and subsequent application integration tests.
 - The private CA does not yet have a production-grade key custody, revocation, backup, and recovery process.

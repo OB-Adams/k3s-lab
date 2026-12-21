@@ -11,7 +11,7 @@
 | 6 | Ingress and private TLS | Complete |
 | 7 | Role-Based Access Control | Complete |
 | 8 | NetworkPolicy | Complete |
-| 9 | Observability | Planned |
+| 9 | Observability | Complete |
 | 10 | Backup and restore | Planned |
 | 11 | Failure drills | Planned |
 | 12 | k3s upgrade and Ansible automation | Planned |
@@ -217,6 +217,48 @@ Evidence:
 - `36-networkpolicy-ingress-enforcement.png`
 - `37-networkpolicy-final-validation.png`
 
+## Milestone 9 Validation
+
+**Status:** Complete
+
+- Audited cluster capacity and monitoring prerequisites.
+- Evaluated and pinned kube-prometheus-stack chart 96.9.1.
+- Deployed the monitoring stack using declarative Helm values.
+- Validated Kubernetes, node and monitoring component metrics.
+- Confirmed persistent storage and historical metric retention
+  after Prometheus Pod replacement.
+- Configured Grafana dashboards and trusted HTTPS.
+- Covered infrastructure and workload monitoring using PromQL.
+- Implemented a reusable custom PrometheusRule.
+- Validated controlled scheduling failure and alert delivery.
+- Restored workload availability and confirmed alert resolution.
+- Reviewed ServiceAccounts, projected credentials and network exposure.
+- Verified persistent Node Exporter firewall rules.
+- Completed final cluster and monitoring health validation.
+
+| Validation | Result |
+|---|---:|
+| Ready nodes | 4/4 |
+| Healthy monitoring Pods | 9/9 |
+| Bound monitoring PVCs | 3/3 |
+| Healthy scrape targets | 25/25 |
+| Rule groups | 31 |
+| Healthy alerting rules | 139/139 |
+| Healthy recording rules | 86/86 |
+| Ready application replicas | 8/8 |
+
+Monitoring configuration is maintained under
+`manifests/monitoring/`.
+
+Evidence:
+
+- `38-prometheus-scrape-target-validation.png`
+- `39-prometheus-reconciliation-and-data-persistence.png`
+- `40-grafana-kubernetes-cluster-overview.png`
+- `41-grafana-namespace-workload-monitoring.png`
+- `42-kubernetes-workload-failure-alert.png`
+- `43-kubernetes-workload-recovery-and-alert-resolution.png`
+
 ## Evidence Tracker
 
 | Evidence | Status |
@@ -255,4 +297,10 @@ Evidence:
 | `screenshots/32-fastapi-https-ingress-validation.png` | Captured |
 | `screenshots/33-statefulset-reconciliation-and-data-persistence.png` | Captured |
 | `screenshots/34-dedicated-workload-serviceaccounts.png` | Captured |
+| `screenshots/38-prometheus-scrape-target-validation.png` | Captured |
+| `screenshots/39-prometheus-reconciliation-and-data-persistence.png` | Captured |
+| `screenshots/40-grafana-kubernetes-cluster-overview.png` | Captured |
+| `screenshots/41-grafana-namespace-workload-monitoring.png` | Captured |
+| `screenshots/42-kubernetes-workload-failure-alert.png` | Captured |
+| `screenshots/43-kubernetes-workload-recovery-and-alert-resolution.png` | Captured |
 | Cross-node network functionality after VM restart | Validated through routine operation |

@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+  labels:
+    app.kubernetes.io/part-of: k3s-lab
+    app.kubernetes.io/managed-by: kubectl
+    lab.k3s.io/purpose: observability

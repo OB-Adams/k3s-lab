@@ -424,6 +424,27 @@ Backup scripts and systemd definitions are maintained under
 The recovery exercise validates control-plane restoration and
 selected volume extraction, rather than full workload failover.
 
+## Resilience and Failure Testing
+
+Controlled failure experiments validated Kubernetes scheduling,
+reconciliation, workload persistence and infrastructure dependencies.
+
+- Planned worker maintenance using cordon, drain and uncordon.
+- Unplanned worker failure and automatic replica recovery.
+- Control-plane failure with continued cross-worker Pod communication.
+- Local persistent volume scheduling constraints and data persistence.
+- External NFS storage failure and recovery.
+
+The worker failure experiment recorded 661 successful HTTP requests
+out of 667 sampled requests (99.10%), with six connection timeouts.
+
+NGINX topology spread constraints were changed from strict enforcement
+to preferred placement to prioritize replica availability during
+reduced worker capacity.
+
+The experiments distinguish Kubernetes self-healing from end-to-end
+high availability.
+
 ## Repository Structure
 
 ```text
@@ -484,7 +505,7 @@ Private-key directories and generated sensitive files are intentionally omitted 
 | 8 | NetworkPolicy | Complete |
 | 9 | Observability | Complete |
 | 10 | Backup and restore | Complete |
-| 11 | Failure drills | Planned |
+| 11 | Failure drills | Complete |
 | 12 | k3s upgrades and Ansible automation | Planned |
 | 13 | Final review and portfolio packaging | Planned |
 

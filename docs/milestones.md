@@ -13,7 +13,7 @@
 | 8 | NetworkPolicy | Complete |
 | 9 | Observability | Complete |
 | 10 | Backup and restore | Complete |
-| 11 | Failure drills | Planned |
+| 11 | Failure drills | Complete |
 | 12 | k3s upgrade and Ansible automation | Planned |
 | 13 | Final review and CV packaging | Planned |
 
@@ -313,6 +313,37 @@ Evidence:
 - `48-automated-control-plane-backup.png`
 - `49-isolated-control-plane-recovery.png`
 
+## Milestone 11 Validation
+
+- [x] Established cluster and workload health baseline.
+- [x] Validated planned worker maintenance.
+- [x] Diagnosed topology spread scheduling constraints.
+- [x] Validated unplanned worker failure and replica recovery.
+- [x] Demonstrated control-plane and data-plane independence.
+- [x] Validated local PV scheduling constraints and persistence.
+- [x] Completed NFS backend failure and recovery experiment.
+- [x] Restored cluster operation and removed diagnostic workloads.
+
+Worker failure testing recorded 661 successful HTTP requests
+out of 667 samples, with six connection timeouts and a mean
+successful request latency of 17.46 ms.
+
+Control-plane failure testing demonstrated continued direct
+cross-worker Pod communication while API and external HTTPS
+access were unavailable.
+
+The experiments establish recovery behavior and architectural
+limitations rather than production high availability.
+
+### Validation evidence
+
+- [Strict topology spread scheduling failure](../screenshots/50-topology-spread-scheduling-failure.png)
+- [Replica recovery after scheduling policy adjustment](../screenshots/51-topology-spread-recovery-validation.png)
+- [Unplanned worker failure and replica recovery](../screenshots/52-unplanned-worker-failure-and-recovery.png)
+- [Control-plane outage and worker data-plane continuity](../screenshots/53-control-plane-failure-data-plane-survival.png)
+- [Local persistent volume scheduling constraint](../screenshots/54-local-pv-node-affinity-scheduling-failure.png)
+- [NFS backend failure and workload impact](../screenshots/55-nfs-backend-failure-and-workload-impact.png)
+
 ## Evidence Tracker
 
 | Evidence | Status |
@@ -367,3 +398,9 @@ Evidence:
 | `screenshots/48-automated-control-plane-backup.png` | Captured |
 | `screenshots/49-isolated-control-plane-recovery.png` | Captured |
 | Cross-node network functionality after VM restart | Validated through routine operation |
+| 50 | `50-topology-spread-scheduling-failure.png` | Strict topology spread scheduling failure |
+| 51 | `51-topology-spread-recovery-validation.png` | Replica recovery after scheduling policy adjustment |
+| 52 | `52-unplanned-worker-failure-and-recovery.png` | Unplanned worker failure and replica recovery |
+| 53 | `53-control-plane-failure-data-plane-survival.png` | Control-plane outage and worker data-plane continuity |
+| 54 | `54-local-pv-node-affinity-scheduling-failure.png` | Local persistent volume scheduling constraint |
+| 55 | `55-nfs-backend-failure-and-workload-impact.png` | NFS backend failure and workload impact |

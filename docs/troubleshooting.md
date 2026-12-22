@@ -224,3 +224,38 @@ environment was removed after validation.
 Preserve original datastore paths during recovery, distinguish
 API bind and advertise addresses, and inspect fatal startup
 errors before repeating client-side connectivity tests.
+
+## Incident 007: Topology Spread Preventing Replica Recovery
+
+### Symptom
+
+During planned maintenance of k3s-w2, two NGINX replacement
+Pods remained Pending while three replicas remained available.
+
+### Root Cause
+
+The Deployment used a hostname topology spread constraint with
+maxSkew set to 1 and whenUnsatisfiable set to DoNotSchedule.
+
+The reduced scheduling capacity prevented replacement Pods
+from satisfying the strict distribution constraint.
+
+### Resolution
+
+Changed whenUnsatisfiable to ScheduleAnyway in
+manifests/frontend/nginx-deployment.yaml.
+
+The scheduler retained the topology spread preference without
+treating it as a mandatory placement constraint.
+
+### Validation
+
+All five NGINX replicas became available on the remaining
+workers. HTTPS application access was validated, and the
+maintenance node was subsequently uncordoned.
+
+### Prevention
+
+Evaluate scheduling policies under reduced infrastructure
+capacity. Choose hard constraints only when their enforcement
+is more important than workload availability.

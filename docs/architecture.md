@@ -750,6 +750,83 @@ The backup repository shares a server with the NFS source.
 Off-site protection, offline key custody and full application
 disaster recovery require further validation.
 
+## Resilience and Failure Behavior
+
+### Planned maintenance
+
+Worker maintenance was validated using cordon, drain and uncordon.
+Existing workloads were evacuated through the Kubernetes eviction
+mechanism.
+
+Strict NGINX topology spread constraints prevented replacement Pods
+from scheduling during reduced worker capacity. Changing
+whenUnsatisfiable from DoNotSchedule to ScheduleAnyway preserved
+the placement preference while allowing replica recovery.
+
+### Unplanned worker failure
+
+A worker VM outage demonstrated node health detection, NoExecute
+taints, Pod tolerations and controller-driven replacement.
+
+The affected NGINX Pods had 300-second tolerations for not-ready
+and unreachable node taints. Replacement replicas were scheduled
+on surviving workers.
+
+| Measurement | Observed result |
+|---|---|
+| Observation window | 23 minutes 10 seconds |
+| HTTP requests | 667 |
+| Successful requests | 661 |
+| Connection timeouts | 6 |
+| Sampled success rate | 99.10% |
+| Mean successful latency | 17.46 ms |
+
+Service recovery and replica recovery are separate events.
+The sampled results do not establish continuous availability
+or a production SLA.
+
+### Control-plane failure
+
+Powering off the single control-plane VM made the Kubernetes API
+and external HTTPS endpoint unavailable.
+
+Direct CRI access through crictl demonstrated continued
+cross-worker Pod communication during the outage. Ten consecutive
+internal HTTP probes succeeded across the observed transition.
+
+Existing runtime and networking state can continue operating
+without continuous API server connectivity.
+
+This experiment validated direct Pod communication, not complete
+application availability or DNS continuity.
+
+### Storage failure
+
+A disposable local-path workload demonstrated that a bound PVC
+does not guarantee Pod schedulability. Persistent volume node
+affinity constrained the replacement Pod to its original worker.
+Restoring scheduling eligibility allowed workload recovery with
+persistent data intact.
+
+An NFS service interruption and recovery experiment demonstrated
+the dependency of network-backed workloads on external storage.
+
+### Availability boundaries
+
+- The single control plane remains a management-plane failure domain.
+- SQLite does not provide a replicated control-plane datastore.
+- Single-replica ingress and fixed external addressing limit availability.
+- Node-local persistent volumes cannot automatically relocate their data.
+- The dedicated NFS server is a separate but non-redundant storage backend.
+- Soft topology spread preferences improve scheduling flexibility but
+  do not guarantee balanced placement.
+- FastAPI retains strict topology spread constraints.
+- Backups provide recoverability rather than continuous availability.
+
+Production improvements would include redundant control-plane nodes,
+a quorum-based datastore, distributed ingress and DNS, a highly
+available external entry point and redundant storage.
+
 ## Known Limitations
 
 - The cluster has a single control plane and is not highly available.

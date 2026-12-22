@@ -607,12 +607,153 @@ At final validation, monitoring Pods consumed approximately
 1170Mi of memory and 96m of CPU. These measurements represent
 an observed workload snapshot rather than a capacity benchmark.
 
+## Backup and Disaster Recovery Architecture
+
+### Recovery strategy
+
+| Recovery layer | Protection mechanism |
+|---|---|
+| Desired Kubernetes configuration | Version-controlled manifests and Helm values |
+| Kubernetes cluster state | Consistent SQLite cold backup |
+| Cluster identity | Server token, PKI and encryption configuration |
+| Persistent workload data | Encrypted filesystem archives |
+| Infrastructure configuration | Configuration backups and operational documentation |
+
+Recovery objectives:
+
+- Target recovery point objective (RPO): 24 hours.
+- Target recovery time objective (RTO): 2 hours.
+- Target retention: seven successful daily control-plane recovery points.
+
+These objectives are planning targets, not measured guarantees.
+
+### Backup data flow
+
+```mermaid
+flowchart LR
+    CP["k3s-cp: SQLite and cluster identity"]
+    PV["NFS and node-local volumes"]
+    REPO["Rocky Linux backup repository"]
+    MAC["macOS encrypted backup copies"]
+    KEY["Workstation age identity"]
+    REC["Isolated RHEL recovery VM"]
+
+    CP -->|"Cold backup, age encryption, SSH"| REPO
+    PV -->|"Coordinated encrypted archives"| REPO
+    REPO -->|"Encrypted copies"| MAC
+    KEY -->|"Decryption"| MAC
+    MAC -->|"Temporary restored state"| REC
+```
+
+### Control-plane backup
+
+The k3s service is stopped before archiving the SQLite datastore,
+server identity and configuration. The backup script includes
+failure-handling logic to restart the service.
+
+Archives preserve numeric ownership, permissions, ACLs,
+extended attributes and SELinux metadata.
+
+Backup automation uses:
+
+| Component | Configuration |
+|---|---|
+| Local staging | /root/k3s-backups |
+| Remote repository | /srv/backups/k3s-lab/control-plane |
+| Installed scripts | /usr/local/sbin/ |
+| Scheduler | k3s-backup.timer |
+| Schedule | Daily at 03:00 UTC |
+| Missed schedules | Persistent systemd timer |
+| Concurrency protection | flock |
+| Archive encryption | age |
+| Integrity verification | SHA-256 |
+| Completion marker | .verified |
+
+The automation verifies the encrypted remote archive before
+removing the newly created plaintext archive. It also checks
+k3s service availability and node readiness.
+
+### Backup security
+
+The backup repository is root-owned, permission-restricted
+and located outside the exported NFS filesystem.
+
+The age private identity is retained on the administration
+workstation. Backup hosts receive only the public recipient.
+
+A dedicated SSH authentication key, strict host-key verification,
+source restrictions and forwarding restrictions protect backup
+transfers. Remote root command execution remains unrestricted.
+
+Backup archives, private identities, kubeconfigs and credentials
+must remain outside version control.
+
+### Persistent volume protection
+
+| Volume | Source | Advertised capacity |
+|---|---|---:|
+| Shared NFS | Rocky Linux server | 5Gi |
+| PostgreSQL | k3s-w1 | 5Gi |
+| Prometheus | k3s-w1 | 10Gi |
+| Grafana | k3s-w3 | 2Gi |
+| Alertmanager | k3s-cp | 1Gi |
+
+All five volume archives were encrypted, transferred and verified.
+Workload shutdown was coordinated before backing up active
+node-local volumes, followed by workload restoration.
+
+NFS recovery validated file contents, ownership, permissions
+and SELinux contexts. Grafana archive extraction and restored
+directory metadata were also validated.
+
+### Isolated control-plane recovery
+
+A separate ARM64 RHEL VM was used to recover the encrypted
+control-plane backup with the matching k3s binary.
+
+The recovery process used:
+
+- A Linux network namespace without external network connectivity.
+- An isolated dummy interface with address 192.0.2.10/32.
+- Loopback API access and a non-loopback advertise address.
+- A private mount namespace presenting restored files at the
+  original /var/lib/rancher/k3s path.
+- Agentless k3s operation without joining live workers.
+- Restored server identity and Secret encryption configuration.
+
+The VM's administrative SSH connectivity remained available.
+
+| Recovered resource | Count |
+|---|---:|
+| Namespaces | 9 |
+| Node records | 4 |
+| Application controllers | 3 |
+| PersistentVolumes | 5 |
+| PersistentVolumeClaims | 5 |
+| Application Secrets | 4 |
+
+The recovered API returned the original application resources,
+storage bindings and Secret objects. Recovered node and workload
+status fields are historical datastore state, not evidence of
+running workloads in the recovery environment.
+
+The temporary recovery process and sensitive restored files
+were removed after validation.
+
+### Recovery boundaries
+
+Control-plane backups are automated; persistent volume backups
+remain manually coordinated. Retention requires manual management.
+The backup repository shares a server with the NFS source.
+Off-site protection, offline key custody and full application
+disaster recovery require further validation.
+
 ## Known Limitations
 
 - The cluster has a single control plane and is not highly available.
 - SQLite is used instead of a distributed datastore.
 - The default local-path provisioner remains node-local. Shared NFS storage depends on the availability of the dedicated NFS server.
-- NFS backup, recovery, and high availability remain unimplemented.
+- NFS backup and isolated file recovery are validated; high availability remains unimplemented.
 - The advertised NFS PersistentVolume capacity is not enforced as a filesystem quota.
 - Application-level security controls remain outstanding.
 - Monitoring uses single replicas and node-local persistent storage without high availability.

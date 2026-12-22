@@ -123,3 +123,104 @@ from actual storage or data-loss incidents.
 
 Clock stepping is a deliberate lab configuration choice
 and should be evaluated carefully for production workloads.
+
+
+### Subsequent occurrence during Milestone 10
+
+Grafana archive extraction reported future timestamps.
+The Rocky Linux backup server clock was approximately
+two hours behind the Kubernetes nodes.
+
+Chrony synchronization and persistent clock-stepping
+configuration were applied to the storage server.
+Earlier backup timestamps may reflect the clock discrepancy.
+
+## Incident 004: Duplicate SSH Host Identities
+
+### Symptom
+
+SSH host-key fingerprints were identical across the four
+Kubernetes nodes.
+
+### Root Cause
+
+The nodes contained duplicate SSH host keys, consistent
+with cloned VM identities.
+
+### Resolution
+
+Regenerated host keys sequentially using Ansible, restored
+SELinux contexts, validated sshd configuration and restarted
+the SSH service.
+
+Updated trusted host-key records after verifying the new
+fingerprints.
+
+### Validation
+
+All four nodes had distinct host-key fingerprints.
+Dedicated backup SSH connections succeeded, and all four
+Kubernetes nodes remained Ready.
+
+### Prevention
+
+Generate unique SSH host identities when provisioning or
+cloning virtual machines.
+
+## Incident 005: Backup Systemd Service Execution Failure
+
+### Symptom
+
+The backup service failed with status 203/EXEC and
+Permission denied.
+
+### Resolution
+
+Moved executable backup scripts from /root to
+/usr/local/sbin, restored SELinux contexts and updated
+the systemd service and script references.
+
+SELinux remained enforcing. An SELinux denial was suspected
+but was not independently confirmed.
+
+### Validation
+
+The service completed successfully, remote archive checksums
+passed, and the scheduled timer was enabled.
+
+## Incident 006: Isolated Control-Plane Recovery Startup
+
+### Symptoms
+
+The recovered API initially failed to start and kubectl
+reported connection refused.
+
+### Root Causes
+
+1. Kubernetes rejected a loopback API advertise address.
+2. Restored internal kubeconfig files referenced absolute
+   paths under /var/lib/rancher/k3s that were unavailable
+   at the custom recovery location.
+
+### Resolution
+
+Created an isolated network namespace with a non-loopback
+dummy interface and retained loopback API access.
+
+Used a private mount namespace and bind mount to present
+the restored data at its original filesystem path.
+
+### Validation
+
+The recovered API returned the original namespaces, node
+records, application controllers, storage bindings and
+Secret objects.
+
+Administrative SSH remained available. The recovery
+environment was removed after validation.
+
+### Prevention
+
+Preserve original datastore paths during recovery, distinguish
+API bind and advertise addresses, and inspect fatal startup
+errors before repeating client-side connectivity tests.

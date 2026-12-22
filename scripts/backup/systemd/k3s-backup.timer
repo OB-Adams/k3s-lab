@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily K3s control-plane backup
+
+[Timer]
+OnCalendar=*-*-* 03:00:00 UTC
+Persistent=true
+Unit=k3s-backup.service
+
+[Install]
+WantedBy=timers.target

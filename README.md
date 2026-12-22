@@ -327,7 +327,7 @@ Root-squashed requests share the configured anonymous identity. This does not pr
 
 The 5Gi capacity is advertised to Kubernetes; it is not an enforced NFS filesystem quota. Actual capacity and any quota enforcement remain responsibilities of the NFS server and its filesystem configuration.
 
-The NFS server is a separate single-server dependency. Its failure or unavailability affects workloads requiring this storage. The implementation does not currently provide NFS high availability, replication, or automated backup and recovery.
+The NFS server is a separate single-server dependency. Its failure or unavailability affects workloads requiring this storage. Encrypted NFS backups and isolated file recovery are validated. High availability, replication and automated volume backups remain outside the current implementation.
 
 The `Retain` reclaim policy preserves the backing storage when the PersistentVolume is released. It does not replace an independent backup strategy.
 
@@ -395,6 +395,35 @@ Monitoring manifests and Helm values are maintained under
 See [Cluster Architecture](docs/architecture.md) for implementation
 details and [Project Milestones](docs/milestones.md) for validation evidence.
 
+## Backup and Disaster Recovery
+
+The lab implements layered recovery covering declarative
+configuration, Kubernetes control-plane state, cluster identity
+and persistent workload data.
+
+- Consistent SQLite cold backups with automatic service restart.
+- Protection of server tokens, certificates and encryption keys.
+- Public-key backup encryption using age.
+- SHA-256 integrity verification before and after transfer.
+- Dedicated backup repository on the Rocky Linux storage server.
+- Encrypted backup copies retained on the administration workstation.
+- Dedicated SSH backup identity with source and forwarding restrictions.
+- Encrypted backups of all five persistent volumes.
+- Isolated NFS and Grafana file recovery validation.
+- Automated daily control-plane backups using a systemd timer.
+- Successful control-plane recovery on a separate RHEL VM using
+  Linux network and mount namespaces.
+
+Recovery validation confirmed nine namespaces, four node records,
+three application controllers, five PVs, five PVCs and four
+application Secrets.
+
+Backup scripts and systemd definitions are maintained under
+[`scripts/backup/`](scripts/backup/).
+
+The recovery exercise validates control-plane restoration and
+selected volume extraction, rather than full workload failover.
+
 ## Repository Structure
 
 ```text
@@ -431,6 +460,7 @@ k3s-lab/
 │       ├── csr/
 │       └── openssl-intermediate.cnf
 ├── scripts/
+│   ├── backup/
 │   ├── lib/
 │   └── validate-networkpolicy.sh
 └── screenshots/
@@ -452,7 +482,7 @@ Private-key directories and generated sensitive files are intentionally omitted 
 | 7 | Role-Based Access Control | Complete |
 | 8 | NetworkPolicy | Complete |
 | 9 | Observability | Complete |
-| 10 | Backup and restore | Planned |
+| 10 | Backup and restore | Complete |
 | 11 | Failure drills | Planned |
 | 12 | k3s upgrades and Ansible automation | Planned |
 | 13 | Final review and portfolio packaging | Planned |
@@ -491,7 +521,7 @@ This is a production-inspired learning environment, not a production deployment.
 - The single control-plane node is a single point of failure.
 - SQLite does not provide a distributed, highly available datastore.
 - `local-path` storage is node-local; the NFS backend provides shared storage but depends on a single server.
-- NFS backup, recovery, and high-availability arrangements remain outstanding.
+- NFS backup and isolated file recovery are validated; NFS remains a single-server dependency.
 - The advertised 5Gi NFS PersistentVolume capacity is not an enforced filesystem quota.
 - Mutable ConfigMap changes require explicit application reload or workload replacement; Deployment rollback does not restore previous ConfigMap contents.
 - PostgreSQL is single-replica with node-local storage; the API is intended for trusted lab access and has no application-level authentication.
@@ -500,6 +530,12 @@ This is a production-inspired learning environment, not a production deployment.
 - NetworkPolicy provides L3/L4 isolation, not application-level authentication.
 - Cross-node networking and operational continuity validated through repeated VM shutdown/startup cycles and subsequent application integration tests.
 - The private CA does not yet have a production-grade key custody, revocation, backup, and recovery process.
+
+Backup recovery objectives are targets rather than measured
+service guarantees. Persistent volume backups require manual
+coordination, and retention is not automatically enforced.
+The backup repository and NFS service share a server; workstation
+copies improve separation but do not establish off-site protection.
 
 ## Documentation
 

@@ -1,0 +1,11 @@
+[Unit]
+Description=K3s encrypted control-plane backup
+Wants=network-online.target
+After=network-online.target k3s.service
+
+[Service]
+Type=oneshot
+User=root
+UMask=0077
+ExecStart=/usr/local/sbin/backup-cluster.sh
+TimeoutStartSec=30min

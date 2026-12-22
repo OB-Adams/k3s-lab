@@ -12,7 +12,7 @@
 | 7 | Role-Based Access Control | Complete |
 | 8 | NetworkPolicy | Complete |
 | 9 | Observability | Complete |
-| 10 | Backup and restore | Planned |
+| 10 | Backup and restore | Complete |
 | 11 | Failure drills | Planned |
 | 12 | k3s upgrade and Ansible automation | Planned |
 | 13 | Final review and CV packaging | Planned |
@@ -66,7 +66,7 @@ A milestone is complete when its implementation has been validated, the results 
 - Non-root workload execution using UID/GID 20000 validated.
 - Privilege escalation disabled, all capabilities dropped, RuntimeDefault seccomp configured, and automatic ServiceAccount token mounting disabled.
 
-The 5Gi PV capacity is an advertised Kubernetes value, not an enforced NFS filesystem quota. The NFS server remains a single point of failure; backup, recovery and high availability are not yet implemented.
+The 5Gi PV capacity is an advertised Kubernetes value, not an enforced NFS filesystem quota. The NFS server remains a single point of failure; encrypted backup and isolated file recovery were subsequently validated in Milestone 10.
 
 Implementation, runtime validation and documentation are complete.
 
@@ -259,6 +259,58 @@ Evidence:
 - `42-kubernetes-workload-failure-alert.png`
 - `43-kubernetes-workload-recovery-and-alert-resolution.png`
 
+## Milestone 10 Validation
+
+**Status:** Complete
+
+- Defined layered backup strategy and recovery objectives.
+- Audited datastore, encryption state and persistent volumes.
+- Created and verified consistent control-plane cold backups.
+- Implemented age encryption and protected backup transfers.
+- Established a restricted remote backup repository.
+- Validated encrypted backup copies on the workstation.
+- Backed up and verified all five persistent volumes.
+- Validated isolated NFS and Grafana archive extraction.
+- Restored workload availability following coordinated backups.
+- Remediated duplicate SSH host identities across cluster nodes.
+- Implemented dedicated backup SSH authentication.
+- Implemented and execution-tested systemd backup automation.
+- Recovered Kubernetes control-plane state on a separate RHEL VM.
+- Validated network isolation and original resource recovery.
+- Removed temporary sensitive recovery files.
+
+| Validation | Result |
+|---|---:|
+| Persistent volume backups verified | 5/5 |
+| Automated control-plane backup executions | 2 successful |
+| Recovered namespaces | 9 |
+| Recovered node records | 4 |
+| Recovered application controllers | 3 |
+| Recovered PVs | 5 |
+| Recovered PVCs | 5 |
+| Recovered application Secrets | 4 |
+
+Reusable backup tooling:
+
+- scripts/backup/backup-control-plane.sh
+- scripts/backup/backup-volume.sh
+- scripts/backup/backup-cluster.sh
+- scripts/backup/verify-backups.sh
+- scripts/backup/systemd/k3s-backup.service
+- scripts/backup/systemd/k3s-backup.timer
+
+The recovery exercise validates control-plane restoration and
+selected filesystem recovery, not full workload failover.
+
+Evidence:
+
+- `44-control-plane-backup-and-recovery.png`
+- `45-encrypted-backup-transfer-and-decryption-validation.png`
+- `46-nfs-volume-backup-and-recovery-validation.png`
+- `47-persistent-volume-backup-validation.png`
+- `48-automated-control-plane-backup.png`
+- `49-isolated-control-plane-recovery.png`
+
 ## Evidence Tracker
 
 | Evidence | Status |
@@ -297,10 +349,19 @@ Evidence:
 | `screenshots/32-fastapi-https-ingress-validation.png` | Captured |
 | `screenshots/33-statefulset-reconciliation-and-data-persistence.png` | Captured |
 | `screenshots/34-dedicated-workload-serviceaccounts.png` | Captured |
+| `screenshots/35-networkpolicy-connectivity-baseline.png` | Captured |
+| `screenshots/36-networkpolicy-ingress-enforcement.png` | Captured |
+| `screenshots/37-networkpolicy-final-validation.png` | Captured |
 | `screenshots/38-prometheus-scrape-target-validation.png` | Captured |
 | `screenshots/39-prometheus-reconciliation-and-data-persistence.png` | Captured |
 | `screenshots/40-grafana-kubernetes-cluster-overview.png` | Captured |
 | `screenshots/41-grafana-namespace-workload-monitoring.png` | Captured |
 | `screenshots/42-kubernetes-workload-failure-alert.png` | Captured |
 | `screenshots/43-kubernetes-workload-recovery-and-alert-resolution.png` | Captured |
+| `screenshots/44-control-plane-backup-and-recovery.png` | Captured |
+| `screenshots/45-encrypted-backup-transfer-and-decryption-validation.png` | Captured |
+| `screenshots/46-nfs-volume-backup-and-recovery-validation.png` | Captured |
+| `screenshots/47-persistent-volume-backup-validation.png` | Captured |
+| `screenshots/48-automated-control-plane-backup.png` | Captured |
+| `screenshots/49-isolated-control-plane-recovery.png` | Captured |
 | Cross-node network functionality after VM restart | Validated through routine operation |

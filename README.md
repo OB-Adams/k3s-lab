@@ -435,7 +435,8 @@ k3s-lab/
 │   ├── milestones.md
 │   ├── troubleshooting.md
 │   ├── runbooks/
-│   │   └── cluster-inspection.md
+│   │   ├── cluster-inspection.md
+│   │   └── disaster-recovery.md
 │   └── security/
 │       └── private-pki.md
 ├── apps/
@@ -543,6 +544,7 @@ copies improve separation but do not establish off-site protection.
 - [Project Milestones](docs/milestones.md)
 - [Troubleshooting Log](docs/troubleshooting.md)
 - [Cluster Inspection Runbook](docs/runbooks/cluster-inspection.md)
+- [Disaster Recovery Runbook](docs/runbooks/disaster-recovery.md)
 - [Private PKI and Trusted HTTPS](docs/security/private-pki.md)
 
 ## Evidence

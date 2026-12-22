@@ -261,6 +261,8 @@ Evidence:
 
 ## Milestone 10 Validation
 
+See the [Disaster Recovery Runbook](runbooks/disaster-recovery.md) for the implementation procedure.
+
 **Status:** Complete
 
 - Defined layered backup strategy and recovery objectives.

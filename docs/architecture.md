@@ -708,6 +708,8 @@ directory metadata were also validated.
 
 ### Isolated control-plane recovery
 
+See the [Disaster Recovery Runbook](runbooks/disaster-recovery.md) for the operational procedure.
+
 A separate ARM64 RHEL VM was used to recover the encrypted
 control-plane backup with the matching k3s binary.
 

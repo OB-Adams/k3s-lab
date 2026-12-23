@@ -15,7 +15,7 @@
 | 10 | Backup and restore | Complete |
 | 11 | Failure drills | Complete |
 | 12 | k3s upgrade and Ansible automation | Complete |
-| 13 | Final review and CV packaging | Planned |
+| 13 | Final review and CV packaging | Complete |
 
 ## Completion Policy
 
@@ -369,6 +369,27 @@ See the [Ansible operational guide](../ansible/README.md).
 - [Controlled K3s patch upgrade](../screenshots/59-ansible-controlled-k3s-upgrade.png)
 - [Post-upgrade cluster health](../screenshots/60-post-upgrade-cluster-validation.png)
 - [Upgrade idempotency](../screenshots/61-ansible-upgrade-idempotency.png)
+
+## Milestone 13 Validation
+
+- [x] Reviewed infrastructure automation and upgrade safeguards.
+- [x] Corrected K3s release version comparison.
+- [x] Strengthened sensitive artifact exclusions.
+- [x] Restructured README for portfolio presentation.
+- [x] Updated logical infrastructure architecture diagram.
+- [x] Validated relative documentation links.
+- [x] Reviewed repository metadata and discoverability.
+- [x] Completed final infrastructure health validation.
+- [x] Prepared CV-ready engineering outcomes.
+
+The project demonstrates the operational lifecycle of a
+self-managed Kubernetes environment, including deployment,
+security, storage, observability, resilience, disaster
+recovery and automated maintenance.
+
+The documented architectural limitations remain intentional.
+Production high availability and additional infrastructure
+components are outside the completed project scope.
 
 ## Evidence Tracker
 

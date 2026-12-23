@@ -48,3 +48,8 @@ venv/
 # OpenSSL generated state and requests
 *.srl
 *.csr
+
+# Additional automation and backup credentials
+*.retry
+.vault-password
+*.agekey

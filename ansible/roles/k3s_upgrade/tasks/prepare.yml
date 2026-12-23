@@ -18,11 +18,15 @@
       - ansible_facts.architecture == 'aarch64'
       - k3s_target_version is match('^v[0-9]+\.[0-9]+\.[0-9]+\+k3s[0-9]+$')
       - k3s_installed_version.split('.')[:2] == k3s_target_version.split('.')[:2]
+      - k3s_installed_version is match('^v[0-9]+\\.[0-9]+\\.[0-9]+\\+k3s[0-9]+$')
       - >-
-        k3s_target_version[1:] is version(
-          k3s_installed_version[1:],
-          '>=',
-          version_type='semver')
+        (k3s_target_version
+         | regex_findall('[0-9]+')
+         | map('int') | list)
+        >=
+        (k3s_installed_version
+         | regex_findall('[0-9]+')
+         | map('int') | list)
     fail_msg: Unsupported upgrade target or attempted downgrade
 
 - name: Determine whether upgrade is required

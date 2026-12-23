@@ -1,0 +1,6 @@
+---
+k3s_binary_path: /usr/local/bin/k3s
+nfs_server_address: "{{ hostvars[groups['storage_servers'][0]].ansible_host }}"
+nfs_server_port: 2049
+
+k3s_target_version: "v1.37.4+k3s1"

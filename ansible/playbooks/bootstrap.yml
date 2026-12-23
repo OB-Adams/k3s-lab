@@ -1,0 +1,50 @@
+---
+- name: Bootstrap dedicated infrastructure automation identity
+  hosts: all
+  gather_facts: true
+  become: true
+  serial: 1
+  any_errors_fatal: true
+
+  tasks:
+    - name: Ensure automation account exists
+      ansible.builtin.user:
+        name: "{{ automation_user }}"
+        shell: /bin/bash
+        create_home: true
+        password_lock: true
+        state: present
+
+    - name: Ensure automation SSH directory exists
+      ansible.builtin.file:
+        path: "/home/{{ automation_user }}/.ssh"
+        state: directory
+        owner: "{{ automation_user }}"
+        group: "{{ automation_user }}"
+        mode: "0700"
+
+    - name: Install dedicated automation public key
+      ansible.posix.authorized_key:
+        user: "{{ automation_user }}"
+        key: "{{ lookup('file', automation_public_key_file) }}"
+        key_options: restrict
+        state: present
+        exclusive: false
+
+    - name: Configure automation privilege escalation
+      ansible.builtin.copy:
+        dest: /etc/sudoers.d/90-k3s-lab-ansible
+        content: |
+          {{ automation_user }} ALL=(ALL) NOPASSWD: ALL
+        owner: root
+        group: root
+        mode: "0440"
+        validate: "/usr/sbin/visudo -cf %s"
+
+    - name: Restore SELinux contexts for automation SSH files
+      ansible.builtin.command:
+        cmd: "restorecon -Rv /home/{{ automation_user }}/.ssh"
+      register: restorecon_result
+      changed_when: restorecon_result.stdout | length > 0
+      when:
+        - ansible_facts.selinux.status | default('disabled') == 'enabled'

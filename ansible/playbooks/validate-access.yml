@@ -1,0 +1,35 @@
+---
+- name: Validate infrastructure automation access
+  hosts: all
+  gather_facts: false
+  become: false
+  any_errors_fatal: true
+
+  tasks:
+    - name: Verify SSH and Python connectivity
+      ansible.builtin.ping:
+
+    - name: Determine unprivileged execution identity
+      ansible.builtin.command: id -un
+      register: unprivileged_identity
+      changed_when: false
+
+    - name: Verify automation account
+      ansible.builtin.assert:
+        that:
+          - unprivileged_identity.stdout == automation_user
+        fail_msg: Unexpected SSH execution identity
+        success_msg: Dedicated automation identity verified
+
+    - name: Determine privileged execution identity
+      ansible.builtin.command: id -u
+      become: true
+      register: privileged_identity
+      changed_when: false
+
+    - name: Verify privilege escalation
+      ansible.builtin.assert:
+        that:
+          - privileged_identity.stdout == "0"
+        fail_msg: Privilege escalation failed
+        success_msg: Root privilege escalation verified

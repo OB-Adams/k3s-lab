@@ -1,0 +1,32 @@
+---
+- name: Ensure NFS server utilities are installed
+  ansible.builtin.dnf:
+    name: nfs-utils
+    state: present
+
+- name: Verify existing NFS export directory
+  ansible.builtin.stat:
+    path: "{{ nfs_export_path }}"
+  register: nfs_export_directory
+
+- name: Ensure existing storage directory is present
+  ansible.builtin.assert:
+    that:
+      - nfs_export_directory.stat.exists
+      - nfs_export_directory.stat.isdir
+    fail_msg: Existing NFS storage directory is missing
+
+- name: Enforce NFS export directory permissions
+  ansible.builtin.file:
+    path: "{{ nfs_export_path }}"
+    state: directory
+    owner: "{{ nfs_export_uid }}"
+    group: "{{ nfs_export_gid }}"
+    mode: "{{ nfs_export_mode }}"
+    recurse: false
+
+- name: Ensure NFS server is enabled and running
+  ansible.builtin.systemd_service:
+    name: nfs-server
+    enabled: true
+    state: started

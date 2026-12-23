@@ -1,0 +1,6 @@
+---
+preflight_os_family: RedHat
+preflight_architecture: aarch64
+preflight_min_cpu: 2
+preflight_min_memory_mb: 2048
+preflight_min_root_free_gb: 5

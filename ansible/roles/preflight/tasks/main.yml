@@ -1,0 +1,19 @@
+---
+- name: Validate host prerequisites
+  ansible.builtin.import_tasks: host.yml
+
+- name: Validate K3s node prerequisites
+  ansible.builtin.import_tasks: k3s.yml
+  when: inventory_hostname in groups['k3s_cluster']
+
+- name: Validate storage server
+  ansible.builtin.import_tasks: storage.yml
+  when: inventory_hostname in groups['storage_servers']
+
+- name: Validate Kubernetes cluster
+  ansible.builtin.import_tasks: cluster.yml
+  when: inventory_hostname in groups['k3s_servers']
+
+- name: Validate backup readiness
+  ansible.builtin.import_tasks: backup.yml
+  when: inventory_hostname in groups['k3s_servers']

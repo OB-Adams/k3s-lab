@@ -14,7 +14,7 @@
 | 9 | Observability | Complete |
 | 10 | Backup and restore | Complete |
 | 11 | Failure drills | Complete |
-| 12 | k3s upgrade and Ansible automation | Planned |
+| 12 | k3s upgrade and Ansible automation | Complete |
 | 13 | Final review and CV packaging | Planned |
 
 ## Completion Policy
@@ -344,6 +344,32 @@ limitations rather than production high availability.
 - [Local persistent volume scheduling constraint](../screenshots/54-local-pv-node-affinity-scheduling-failure.png)
 - [NFS backend failure and workload impact](../screenshots/55-nfs-backend-failure-and-workload-impact.png)
 
+## Milestone 12 Validation
+
+- [x] Dedicated Ansible project and inventory.
+- [x] Dedicated automation identity and privileged access.
+- [x] Bootstrap idempotency validation.
+- [x] Infrastructure preflight validation.
+- [x] Declarative configuration management.
+- [x] Checksum-verified upgrade artifact preparation.
+- [x] Encrypted backup gate.
+- [x] Sequential K3s patch upgrade.
+- [x] Post-upgrade cluster and workload validation.
+- [x] Upgrade idempotency validation.
+
+Upgrade: `v1.37.3+k3s1` to `v1.37.4+k3s1`.
+
+See the [Ansible operational guide](../ansible/README.md).
+
+### Validation evidence
+
+- [Automation bootstrap idempotency](../screenshots/56-ansible-bootstrap-idempotency.png)
+- [Infrastructure preflight validation](../screenshots/57-ansible-infrastructure-preflight.png)
+- [Configuration management idempotency](../screenshots/58-ansible-configuration-idempotency.png)
+- [Controlled K3s patch upgrade](../screenshots/59-ansible-controlled-k3s-upgrade.png)
+- [Post-upgrade cluster health](../screenshots/60-post-upgrade-cluster-validation.png)
+- [Upgrade idempotency](../screenshots/61-ansible-upgrade-idempotency.png)
+
 ## Evidence Tracker
 
 | Evidence | Status |
@@ -404,3 +430,9 @@ limitations rather than production high availability.
 | 53 | `53-control-plane-failure-data-plane-survival.png` | Control-plane outage and worker data-plane continuity |
 | 54 | `54-local-pv-node-affinity-scheduling-failure.png` | Local persistent volume scheduling constraint |
 | 55 | `55-nfs-backend-failure-and-workload-impact.png` | NFS backend failure and workload impact |
+| 56 | `56-ansible-bootstrap-idempotency.png` | Automation bootstrap idempotency |
+| 57 | `57-ansible-infrastructure-preflight.png` | Infrastructure preflight validation |
+| 58 | `58-ansible-configuration-idempotency.png` | Configuration management idempotency |
+| 59 | `59-ansible-controlled-k3s-upgrade.png` | Controlled K3s patch upgrade |
+| 60 | `60-post-upgrade-cluster-validation.png` | Post-upgrade cluster health |
+| 61 | `61-ansible-upgrade-idempotency.png` | Upgrade idempotency |

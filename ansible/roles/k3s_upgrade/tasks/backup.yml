@@ -1,0 +1,45 @@
+---
+- name: Determine whether cluster upgrade is required
+  ansible.builtin.set_fact:
+    k3s_cluster_upgrade_required: >-
+      {{ groups['k3s_cluster']
+         | map('extract', hostvars, 'k3s_upgrade_required')
+         | select('equalto', true)
+         | list
+         | length > 0 }}
+
+- name: Create fresh recovery checkpoint
+  when: k3s_cluster_upgrade_required
+  block:
+    - name: Execute encrypted control-plane backup
+      ansible.builtin.systemd_service:
+        name: k3s-backup.service
+        state: started
+
+    - name: Retrieve backup execution result
+      ansible.builtin.command:
+        cmd: systemctl show k3s-backup.service -p Result --value
+      register: k3s_upgrade_backup_result
+      changed_when: false
+
+    - name: Enforce successful backup completion
+      ansible.builtin.assert:
+        that:
+          - k3s_upgrade_backup_result.stdout == 'success'
+        fail_msg: Backup failed. Upgrade aborted.
+
+    - name: Verify API readiness following backup
+      ansible.builtin.command:
+        cmd: "{{ k3s_binary_path }} kubectl get --raw=/readyz"
+      register: k3s_backup_api
+      until: k3s_backup_api.rc == 0
+      retries: 30
+      delay: 5
+      changed_when: false
+
+    - name: Verify all nodes recovered following backup
+      ansible.builtin.command:
+        cmd: >-
+          {{ k3s_binary_path }} kubectl wait
+          --for=condition=Ready nodes --all --timeout=300s
+      changed_when: false

@@ -259,3 +259,27 @@ maintenance node was subsequently uncordoned.
 Evaluate scheduling policies under reduced infrastructure
 capacity. Choose hard constraints only when their enforcement
 is more important than workload availability.
+
+## Incident 008: Historical Backup Failure Blocking Preflight
+
+### Symptom
+
+Ansible infrastructure preflight failed because the previous
+scheduled backup service result was unsuccessful.
+
+### Root Cause
+
+The validation treated historical backup failure as a blocking
+condition, despite the lab's intentional VM shutdown schedule.
+
+### Resolution
+
+Separated routine infrastructure readiness from disruptive
+maintenance readiness. Historical backup failures became
+advisory, while repository accessibility remained mandatory.
+
+### Prevention
+
+Require a fresh successful encrypted backup before modifying
+the installed K3s binaries. Do not bypass current infrastructure
+connectivity or health checks.

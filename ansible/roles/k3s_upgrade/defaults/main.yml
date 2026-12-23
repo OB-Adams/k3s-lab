@@ -1,0 +1,11 @@
+---
+k3s_release_url: >-
+  https://github.com/k3s-io/k3s/releases/download/{{ k3s_target_version }}
+
+k3s_upgrade_staging_dir: /var/cache/k3s-upgrade
+
+k3s_upgrade_binary: >-
+  {{ k3s_upgrade_staging_dir }}/k3s-{{ k3s_target_version }}-arm64
+
+k3s_upgrade_checksum_file: >-
+  {{ k3s_upgrade_staging_dir }}/sha256sum-{{ k3s_target_version }}-arm64.txt

@@ -29,7 +29,7 @@ The repository is maintained as an evidence-based infrastructure engineering por
 | Component | Configuration |
 |---|---|
 | Kubernetes distribution | k3s |
-| Kubernetes version observed | `v1.37.3+k3s1` |
+| Kubernetes version observed | `v1.37.4+k3s1` |
 | Operating system | CentOS Stream 10 |
 | Architecture | ARM64 |
 | Container runtime | containerd |
@@ -445,6 +445,24 @@ reduced worker capacity.
 The experiments distinguish Kubernetes self-healing from end-to-end
 high availability.
 
+## Infrastructure Automation and Lifecycle Management
+
+A dedicated Ansible project manages the four Kubernetes nodes
+and the NFS storage server.
+
+- Dedicated automation identity with SSH host verification.
+- Reusable infrastructure and Kubernetes preflight validation.
+- Declarative host configuration and idempotent execution.
+- Checksum-verified ARM64 upgrade artifacts.
+- Encrypted backup gate before disruptive maintenance.
+- Sequential control-plane and worker upgrades.
+- Post-upgrade workload and infrastructure validation.
+
+The cluster was upgraded from `v1.37.3+k3s1` to
+`v1.37.4+k3s1`, followed by idempotency validation.
+
+See the [Ansible operational guide](ansible/README.md).
+
 ## Repository Structure
 
 ```text
@@ -506,7 +524,7 @@ Private-key directories and generated sensitive files are intentionally omitted 
 | 9 | Observability | Complete |
 | 10 | Backup and restore | Complete |
 | 11 | Failure drills | Complete |
-| 12 | k3s upgrades and Ansible automation | Planned |
+| 12 | k3s upgrades and Ansible automation | Complete |
 | 13 | Final review and portfolio packaging | Planned |
 
 Detailed progress and validation evidence are maintained in the [Milestone Tracker](docs/milestones.md).

@@ -1,0 +1,17 @@
+---
+- name: Retrieve final Kubernetes node state
+  ansible.builtin.command:
+    cmd: "{{ k3s_binary_path }} kubectl get nodes -o json"
+  register: k3s_final_nodes_raw
+  changed_when: false
+
+- name: Verify cluster version convergence
+  ansible.builtin.assert:
+    that:
+      - item.status.nodeInfo.kubeletVersion == k3s_target_version
+    success_msg: >-
+      {{ item.metadata.name }} is running {{ k3s_target_version }}
+    fail_msg: "Version mismatch on {{ item.metadata.name }}"
+  loop: "{{ (k3s_final_nodes_raw.stdout | from_json)['items'] }}"
+  loop_control:
+    label: "{{ item.metadata.name }}"

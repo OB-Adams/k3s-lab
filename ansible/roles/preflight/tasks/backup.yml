@@ -1,0 +1,32 @@
+---
+- name: Verify backup timer is active
+  ansible.builtin.command:
+    cmd: systemctl is-active k3s-backup.timer
+  changed_when: false
+
+- name: Verify backup repository accessibility
+  ansible.builtin.command:
+    cmd: >-
+      ssh -F /root/.ssh/k3s-backup.conf
+      backup-repository
+      test -w /srv/backups/k3s-lab/control-plane
+  become: true
+  changed_when: false
+
+- name: Retrieve last backup service result
+  ansible.builtin.command:
+    cmd: systemctl show k3s-backup.service -p Result --value
+  register: preflight_backup_result
+  changed_when: false
+
+- name: Report previous backup result
+  ansible.builtin.debug:
+    msg: "Previous backup result: {{ preflight_backup_result.stdout }}"
+
+- name: Report unsuccessful previous backup
+  ansible.builtin.debug:
+    msg: >-
+      WARNING: The previous backup was unsuccessful.
+      Scheduled backups may fail during intentional lab shutdowns.
+      A fresh verified backup is required before disruptive maintenance.
+  when: preflight_backup_result.stdout != 'success'

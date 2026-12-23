@@ -41,7 +41,7 @@ See [Cluster Inspection Runbook](runbooks/cluster-inspection.md) for validation 
 | Component | Technology |
 |---|---|
 | Kubernetes distribution | k3s |
-| Kubernetes version | v1.37.3+k3s1 |
+| Kubernetes version | v1.37.4+k3s1 |
 | Operating system | CentOS Stream 10 |
 | CPU architecture | ARM64 |
 | Container runtime | containerd |
@@ -826,6 +826,37 @@ the dependency of network-backed workloads on external storage.
 Production improvements would include redundant control-plane nodes,
 a quorum-based datastore, distributed ingress and DNS, a highly
 available external entry point and redundant storage.
+
+## Infrastructure Automation Architecture
+
+Ansible executes from the macOS administration workstation
+using a dedicated SSH identity and inventory group variables.
+
+Infrastructure responsibilities are separated into common,
+Kubernetes node, NFS server, preflight and upgrade roles.
+
+The automation uses declarative configuration management,
+conditional handlers and explicit validation gates.
+
+Upgrade execution stages:
+
+1. Infrastructure preflight.
+2. Release compatibility and artifact integrity verification.
+3. Fresh encrypted control-plane backup.
+4. Control-plane binary replacement and validation.
+5. Sequential worker upgrades with cordon and uncordon.
+6. Cluster version convergence and final health validation.
+
+The upgrade preserves existing K3s configuration and systemd
+service definitions.
+
+The automation account has broad sudo privileges.
+Automatic rollback and initial cluster provisioning are
+outside the current implementation scope.
+
+Routine preflight treats historical backup failures as advisory
+because lab VMs are intentionally powered off when not in use.
+Disruptive maintenance requires a fresh successful backup.
 
 ## Known Limitations
 

@@ -1,0 +1,27 @@
+---
+- name: Verify K3s service is active
+  ansible.builtin.command:
+    argv:
+      - systemctl
+      - is-active
+      - "{{ k3s_service_name }}"
+  changed_when: false
+
+- name: Retrieve installed K3s version
+  ansible.builtin.command:
+    argv:
+      - "{{ k3s_binary_path }}"
+      - --version
+  register: preflight_k3s_version
+  changed_when: false
+
+- name: Verify NFS server connectivity
+  ansible.builtin.wait_for:
+    host: "{{ nfs_server_address }}"
+    port: "{{ nfs_server_port }}"
+    connect_timeout: 3
+    timeout: 10
+
+- name: Report installed K3s version
+  ansible.builtin.debug:
+    msg: "{{ preflight_k3s_version.stdout_lines[0] }}"

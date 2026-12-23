@@ -1,0 +1,53 @@
+---
+- name: Validate operating system and architecture
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.os_family == preflight_os_family
+      - ansible_facts.architecture == preflight_architecture
+    fail_msg: Unsupported operating system or architecture
+
+- name: Validate CPU and memory capacity
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.processor_vcpus >= preflight_min_cpu
+      - ansible_facts.memtotal_mb >= preflight_min_memory_mb
+    fail_msg: Insufficient host resources
+
+- name: Identify root filesystem
+  ansible.builtin.set_fact:
+    preflight_root_mount: >-
+      {{ ansible_facts.mounts
+         | selectattr('mount', 'equalto', '/')
+         | first }}
+
+- name: Validate available root filesystem capacity
+  ansible.builtin.assert:
+    that:
+      - preflight_root_mount.size_available >=
+        (preflight_min_root_free_gb * 1024 ** 3)
+    fail_msg: Insufficient root filesystem space
+
+- name: Verify SELinux enforcement
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.selinux.status == 'enabled'
+      - ansible_facts.selinux.mode == 'enforcing'
+    fail_msg: SELinux is not enforcing
+
+- name: Verify time synchronization
+  ansible.builtin.command:
+    cmd: chronyc waitsync 10 0.1
+  changed_when: false
+
+- name: Report validated host configuration
+  ansible.builtin.debug:
+    msg:
+      hostname: "{{ inventory_hostname }}"
+      distribution: "{{ ansible_facts.distribution }}"
+      architecture: "{{ ansible_facts.architecture }}"
+      cpu: "{{ ansible_facts.processor_vcpus }}"
+      memory_mb: "{{ ansible_facts.memtotal_mb }}"
+      root_free_gb: >-
+        {{ (preflight_root_mount.size_available / 1024 ** 3)
+           | round(2) }}
+      selinux: "{{ ansible_facts.selinux.mode }}"

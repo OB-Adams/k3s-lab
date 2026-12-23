@@ -1,0 +1,84 @@
+---
+- name: Retrieve installed K3s version
+  ansible.builtin.command:
+    argv:
+      - "{{ k3s_binary_path }}"
+      - --version
+  register: k3s_installed_version_raw
+  changed_when: false
+
+- name: Determine installed version
+  ansible.builtin.set_fact:
+    k3s_installed_version: >-
+      {{ k3s_installed_version_raw.stdout_lines[0].split()[2] }}
+
+- name: Validate patch upgrade compatibility
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.architecture == 'aarch64'
+      - k3s_target_version is match('^v[0-9]+\.[0-9]+\.[0-9]+\+k3s[0-9]+$')
+      - k3s_installed_version.split('.')[:2] == k3s_target_version.split('.')[:2]
+      - >-
+        k3s_target_version[1:] is version(
+          k3s_installed_version[1:],
+          '>=',
+          version_type='semver')
+    fail_msg: Unsupported upgrade target or attempted downgrade
+
+- name: Determine whether upgrade is required
+  ansible.builtin.set_fact:
+    k3s_upgrade_required: >-
+      {{ k3s_installed_version != k3s_target_version }}
+
+- name: Prepare verified upgrade artifact
+  when: k3s_upgrade_required
+  block:
+    - name: Create upgrade staging directory
+      ansible.builtin.file:
+        path: "{{ k3s_upgrade_staging_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Download release checksums
+      ansible.builtin.get_url:
+        url: "{{ k3s_release_url }}/sha256sum-arm64.txt"
+        dest: "{{ k3s_upgrade_checksum_file }}"
+        mode: "0644"
+
+    - name: Read release checksums
+      ansible.builtin.slurp:
+        src: "{{ k3s_upgrade_checksum_file }}"
+      register: k3s_release_checksums
+
+    - name: Extract ARM64 binary checksum
+      ansible.builtin.set_fact:
+        k3s_expected_checksum: >-
+          {{ (k3s_release_checksums.content | b64decode).splitlines()
+             | select('match', '^[a-fA-F0-9]{64}\s+\*?k3s-arm64$')
+             | first
+             | split
+             | first }}
+
+    - name: Download and verify K3s binary
+      ansible.builtin.get_url:
+        url: "{{ k3s_release_url }}/k3s-arm64"
+        dest: "{{ k3s_upgrade_binary }}"
+        checksum: "sha256:{{ k3s_expected_checksum }}"
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Verify staged binary version
+      ansible.builtin.command:
+        argv:
+          - "{{ k3s_upgrade_binary }}"
+          - --version
+      register: k3s_staged_version
+      changed_when: false
+
+    - name: Confirm staged binary matches target
+      ansible.builtin.assert:
+        that:
+          - k3s_staged_version.stdout_lines[0].split()[2] == k3s_target_version

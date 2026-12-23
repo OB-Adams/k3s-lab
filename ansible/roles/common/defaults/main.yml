@@ -1,0 +1,10 @@
+---
+common_packages:
+  - chrony
+  - firewalld
+
+common_services:
+  - chronyd
+  - firewalld
+
+common_chrony_makestep: "makestep 1.0 -1"

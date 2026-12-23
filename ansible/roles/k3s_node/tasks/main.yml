@@ -1,0 +1,23 @@
+---
+- name: Ensure NFS client utilities are installed
+  ansible.builtin.dnf:
+    name: nfs-utils
+    state: present
+
+- name: Verify K3s binary exists
+  ansible.builtin.stat:
+    path: "{{ k3s_binary_path }}"
+  register: k3s_binary
+
+- name: Verify existing K3s installation
+  ansible.builtin.assert:
+    that:
+      - k3s_binary.stat.exists
+      - k3s_binary.stat.executable
+    fail_msg: Existing K3s installation is missing
+
+- name: Ensure K3s service is enabled and running
+  ansible.builtin.systemd_service:
+    name: "{{ k3s_service_name }}"
+    enabled: true
+    state: started

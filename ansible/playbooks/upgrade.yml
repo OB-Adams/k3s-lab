@@ -1,0 +1,57 @@
+---
+- name: Validate infrastructure and prepare upgrade artifacts
+  ansible.builtin.import_playbook: prepare-upgrade.yml
+
+- name: Establish recovery checkpoint
+  hosts: k3s_servers
+  become: true
+  gather_facts: false
+  any_errors_fatal: true
+
+  tasks:
+    - name: Execute backup gate
+      ansible.builtin.include_role:
+        name: k3s_upgrade
+        tasks_from: backup
+
+- name: Upgrade K3s control plane
+  hosts: k3s_servers
+  become: true
+  gather_facts: false
+  serial: 1
+  any_errors_fatal: true
+
+  tasks:
+    - name: Execute control-plane upgrade
+      ansible.builtin.include_role:
+        name: k3s_upgrade
+        tasks_from: upgrade
+
+- name: Upgrade K3s workers sequentially
+  hosts: k3s_agents
+  become: true
+  gather_facts: false
+  serial: 1
+  order: sorted
+  any_errors_fatal: true
+
+  tasks:
+    - name: Execute worker upgrade
+      ansible.builtin.include_role:
+        name: k3s_upgrade
+        tasks_from: upgrade
+
+- name: Verify cluster version convergence
+  hosts: k3s_servers
+  become: true
+  gather_facts: false
+  any_errors_fatal: true
+
+  tasks:
+    - name: Verify upgraded cluster
+      ansible.builtin.include_role:
+        name: k3s_upgrade
+        tasks_from: verify
+
+- name: Validate infrastructure following upgrade
+  ansible.builtin.import_playbook: preflight.yml

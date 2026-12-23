@@ -1,0 +1,9 @@
+---
+- name: Validate infrastructure prerequisites
+  hosts: all
+  gather_facts: true
+  become: false
+  any_errors_fatal: true
+
+  roles:
+    - preflight

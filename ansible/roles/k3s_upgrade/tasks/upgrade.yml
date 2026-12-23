@@ -1,0 +1,105 @@
+---
+- name: Upgrade K3s node
+  when: k3s_upgrade_required
+  block:
+    - name: Verify staged binary checksum
+      ansible.builtin.stat:
+        path: "{{ k3s_upgrade_binary }}"
+        checksum_algorithm: sha256
+      register: k3s_staged_binary
+
+    - name: Confirm staged artifact integrity
+      ansible.builtin.assert:
+        that:
+          - k3s_staged_binary.stat.exists
+          - k3s_staged_binary.stat.checksum == k3s_expected_checksum
+
+    - name: Cordon worker node
+      ansible.builtin.command:
+        cmd: >-
+          {{ k3s_binary_path }} kubectl cordon
+          {{ inventory_hostname }}
+      delegate_to: "{{ groups['k3s_servers'][0] }}"
+      when: inventory_hostname in groups['k3s_agents']
+
+    - name: Stop K3s service
+      ansible.builtin.systemd_service:
+        name: "{{ k3s_service_name }}"
+        state: stopped
+
+    - name: Install verified K3s binary
+      ansible.builtin.copy:
+        src: "{{ k3s_upgrade_binary }}"
+        dest: "{{ k3s_binary_path }}"
+        remote_src: true
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Restore K3s binary SELinux context
+      ansible.builtin.command:
+        cmd: "restorecon {{ k3s_binary_path }}"
+      changed_when: false
+
+    - name: Start upgraded K3s service
+      ansible.builtin.systemd_service:
+        name: "{{ k3s_service_name }}"
+        state: started
+
+    - name: Wait for Kubernetes API readiness
+      ansible.builtin.command:
+        cmd: "{{ k3s_binary_path }} kubectl get --raw=/readyz"
+      delegate_to: "{{ groups['k3s_servers'][0] }}"
+      register: k3s_upgrade_api
+      until: k3s_upgrade_api.rc == 0
+      retries: 30
+      delay: 5
+      changed_when: false
+
+    - name: Wait for node to report target version
+      ansible.builtin.command:
+        cmd: >-
+          {{ k3s_binary_path }} kubectl get node
+          {{ inventory_hostname }}
+          -o jsonpath='{.status.nodeInfo.kubeletVersion}'
+      delegate_to: "{{ groups['k3s_servers'][0] }}"
+      register: k3s_running_version
+      until:
+        - k3s_running_version.rc == 0
+        - k3s_running_version.stdout == k3s_target_version
+      retries: 60
+      delay: 5
+      changed_when: false
+
+    - name: Wait for upgraded node readiness
+      ansible.builtin.command:
+        cmd: >-
+          {{ k3s_binary_path }} kubectl wait
+          --for=condition=Ready node/{{ inventory_hostname }}
+          --timeout=300s
+      delegate_to: "{{ groups['k3s_servers'][0] }}"
+      changed_when: false
+
+    - name: Uncordon upgraded worker
+      ansible.builtin.command:
+        cmd: >-
+          {{ k3s_binary_path }} kubectl uncordon
+          {{ inventory_hostname }}
+      delegate_to: "{{ groups['k3s_servers'][0] }}"
+      when: inventory_hostname in groups['k3s_agents']
+
+    - name: Report successful node upgrade
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }} successfully upgraded
+          from {{ k3s_installed_version }}
+          to {{ k3s_target_version }}
+
+  rescue:
+    - name: Report upgrade failure
+      ansible.builtin.fail:
+        msg: >-
+          Upgrade failed on {{ inventory_hostname }}.
+          Further upgrades have been stopped.
+          Inspect the affected service and node before recovery.
+          A cordoned worker may require manual intervention.

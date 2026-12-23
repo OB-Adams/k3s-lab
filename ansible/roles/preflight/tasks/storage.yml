@@ -1,0 +1,20 @@
+---
+- name: Verify NFS server service
+  ansible.builtin.command:
+    cmd: systemctl is-active nfs-server
+  changed_when: false
+
+- name: Inspect NFS export directory
+  ansible.builtin.stat:
+    path: /srv/nfs/k3s-lab
+  register: preflight_nfs_export
+
+- name: Verify NFS export directory configuration
+  ansible.builtin.assert:
+    that:
+      - preflight_nfs_export.stat.exists
+      - preflight_nfs_export.stat.isdir
+      - preflight_nfs_export.stat.uid == 20000
+      - preflight_nfs_export.stat.gid == 20000
+      - preflight_nfs_export.stat.mode == '0770'
+    fail_msg: NFS export directory configuration has drifted

@@ -1,0 +1,41 @@
+---
+- name: Verify Kubernetes API readiness
+  ansible.builtin.command:
+    cmd: "{{ k3s_binary_path }} kubectl get --raw=/readyz"
+  become: true
+  changed_when: false
+
+- name: Retrieve Kubernetes node state
+  ansible.builtin.command:
+    cmd: "{{ k3s_binary_path }} kubectl get nodes -o json"
+  become: true
+  register: preflight_nodes_raw
+  changed_when: false
+
+- name: Parse Kubernetes node state
+  ansible.builtin.set_fact:
+    preflight_nodes: "{{ (preflight_nodes_raw.stdout | from_json)['items'] }}"
+
+- name: Verify expected cluster membership
+  ansible.builtin.assert:
+    that:
+      - >-
+        (preflight_nodes | map(attribute='metadata.name') | sort | list)
+        ==
+        (groups['k3s_cluster'] | sort | list)
+    fail_msg: Kubernetes membership differs from Ansible inventory
+
+- name: Verify every node is Ready and schedulable
+  ansible.builtin.assert:
+    that:
+      - >-
+        (item.status.conditions
+         | selectattr('type', 'equalto', 'Ready')
+         | map(attribute='status')
+         | first) == 'True'
+      - not (item.spec.unschedulable | default(false))
+    fail_msg: "Node {{ item.metadata.name }} is unhealthy or cordoned"
+    success_msg: "Node {{ item.metadata.name }} is Ready and schedulable"
+  loop: "{{ preflight_nodes }}"
+  loop_control:
+    label: "{{ item.metadata.name }}"

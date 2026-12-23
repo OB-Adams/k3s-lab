@@ -1,0 +1,5 @@
+---
+nfs_export_path: /srv/nfs/k3s-lab
+nfs_export_uid: 20000
+nfs_export_gid: 20000
+nfs_export_mode: "0770"
